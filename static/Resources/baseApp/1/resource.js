@@ -80,7 +80,8 @@ export async function run() {
 
 	// The saved tree, kept between page loads (the newer of localStorage and tree.json).
 	let { tree: saved, from } = await TreeStore.load();
-	if (saved && !await Tree.verify(saved, core)) {
+	// It's signed by CoreEntity (the real tree.json), or by this browser's demo key.
+	if (saved && !await Tree.verify(saved, CoreEntity) && !await Tree.verify(saved, core)) {
 		log(`The saved tree from ${from} isn't signed by this root owner, so it was left alone.`);
 		return;
 	}
