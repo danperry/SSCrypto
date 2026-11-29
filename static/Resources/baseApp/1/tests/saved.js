@@ -32,9 +32,18 @@ export default {
 	"run() leaves a saved tree alone if it isn't signed by the root owner": async baseApp => {
 		const forged = { owner: { id: "someone", type: "User", scheme: "Ed25519", publicKey: "" }, seq: 1, signature: "" };
 		localStorage.setItem("SSCrypto.tree", JSON.stringify(forged));
-		await baseApp.run();
+		await runWithoutDisk(baseApp);
 		assert.ok(lastOutput().includes("left alone"));
 		assert.deepEqual(JSON.parse(localStorage.getItem("SSCrypto.tree")), forged);
+		localStorage.removeItem("SSCrypto.tree");
+	},
+
+	"run() shows the real tree.json even when this browser doesn't have the root key": async baseApp => {
+		localStorage.removeItem("SSCrypto.tree");
+		localStorage.removeItem("SSCrypto.coreKey");
+		await baseApp.run();
+		assert.ok(lastOutput().includes("Saved tree (loaded from disk"));
+		assert.ok(lastOutput().includes('"platform": [\n'));
 		localStorage.removeItem("SSCrypto.tree");
 	}
 };
