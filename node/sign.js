@@ -2,7 +2,7 @@
 //
 // For each static/Resources/<id>/ it reads info.json and each version's resource.js,
 // signs "<id>/<version>\n" plus the code, and writes them all into the root's
-// platformResources object in tree.json. If that changed, the root's seq goes up by
+// resources.platform object in tree.json. If that changed, the root's seq goes up by
 // one and the root is signed again.
 //
 // Run: node node/sign.js [private key file]
@@ -51,8 +51,8 @@ for (const id of fs.readdirSync(resources).sort()) {
 
 async function main() {
   const tree = JSON.parse(fs.readFileSync(treeFile, 'utf8'));
-  const changed = JSON.stringify(tree.platformResources) !== JSON.stringify(platformResources);
-  tree.platformResources = platformResources;
+  const changed = JSON.stringify(tree.resources?.platform) !== JSON.stringify(platformResources);
+  tree.resources = { ...tree.resources, platform: platformResources };
   // The loader reads the resources from tree.json, so write them before loading Tree.
   fs.writeFileSync(treeFile, JSON.stringify(tree, null, 2) + '\n');
 

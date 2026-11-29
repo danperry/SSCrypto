@@ -90,8 +90,9 @@ export async function run() {
 		saved = await makeStarterTree(owner, saved?.notes || { created: new Date().toISOString() });
 	}
 	const reachedDisk = await TreeStore.save(saved);
-	const shown = saved.platformResources ? { ...saved, platformResources: Object.keys(saved.platformResources) } : saved;
-	log(`Saved tree (loaded from ${from}; saved to localStorage${reachedDisk ? " and tree.json" : ""}; platformResources shown by name only):`, shown);
+	const platform = saved.resources?.platform;
+	const shown = platform ? { ...saved, resources: { ...saved.resources, platform: Object.keys(platform) } } : saved;
+	log(`Saved tree (loaded from ${from}; saved to localStorage${reachedDisk ? " and tree.json" : ""}; platform resources shown by name only):`, shown);
 }
 
 // A starter tree: the current users in the root's entities list, and two owned

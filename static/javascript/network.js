@@ -1,7 +1,7 @@
 // Loads resources from the tree. Every resource lives in tree.json, in the root's
-// platformResources object:
+// resources.platform object:
 //
-//   platformResources: { <id>: { current, description, versions: { <version>: { added, code, signature } } } }
+//   resources: { platform: { <id>: { current, description, versions: { <version>: { added, code, signature } } } } }
 //
 // They belong to the root's owner, the CoreEntity in coreEntity.json.
 //
@@ -15,8 +15,8 @@ export default class Network {
 	static async loadResource(id, version){
 		try {
 			tree = tree || fetch(new URL("../../tree.json", import.meta.url), { cache: "no-cache" }).then(response => response.json());
-			const resource = (await tree).platformResources?.[id];
-			if (!resource) throw new Error("not in the tree's platformResources");
+			const resource = (await tree).resources?.platform?.[id];
+			if (!resource) throw new Error("not in the tree's resources.platform");
 			version = version || resource.current;
 			const key = `${id}/${version}`;
 			if (!loaded[key]) loaded[key] = run(id, version, resource);
@@ -37,7 +37,7 @@ async function run(id, version, resource){
 }
 
 // signature is the root owner's Ed25519 signature over "<id>/<version>\n" plus the code.
-// (The root's signature covers platformResources too, but checking that needs the
+// (The root's signature covers resources.platform too, but checking that needs the
 // Tree resource, so each version also carries its own signature.)
 async function signedByCore(text, signature){
 	core = core || fetch(new URL("../../coreEntity.json", import.meta.url), { cache: "no-cache" }).then(response => response.json());

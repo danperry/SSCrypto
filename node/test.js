@@ -53,7 +53,7 @@ async function main() {
     for (const version of versions) {
       console.log(`${id} v${version}`);
       const code = fs.readFileSync(path.join(resources, id, String(version), 'resource.js'), 'utf8');
-      if (tree.platformResources?.[id]?.versions?.[version]?.code !== code) {
+      if (tree.resources?.platform?.[id]?.versions?.[version]?.code !== code) {
         fail('tree.json has different code than resource.js; run node node/sign.js');
       }
       let resource;
