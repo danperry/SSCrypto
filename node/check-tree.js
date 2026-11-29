@@ -7,9 +7,9 @@ browser({ saveToDisk: true });
 
 async function main() {
   const Network = await browser.loadNetwork();
-  const CoreEntity = await Network.loadResource('CoreEntity', 2);
-  const Tree = await Network.loadResource('Tree', 3);
-  const TreeStore = await Network.loadResource('TreeStore', 2);
+  const CoreEntity = await Network.loadResource('CoreEntity', 1);
+  const Tree = await Network.loadResource('Tree', 1);
+  const TreeStore = await Network.loadResource('TreeStore', 1);
 
   const { tree, from } = await TreeStore.load();
   if (!tree) return console.log('No tree.json found.');

@@ -1,4 +1,3 @@
-// signature: CoJBT+i2sI30IlylYbYTy7GxS3l4miq9XTDM8tkSCJRSytFzNxTqWSBV7XoEFahkw/0ig/auAV8Xd0lnUoLfAw==
 // Entity: anything that can own part of the tree. User and Population extend it.
 const Crypto = await Network.loadResource("Crypto", 1);
 

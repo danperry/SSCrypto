@@ -1,9 +1,0 @@
-{
-  "owner": "danperry",
-  "current": 2,
-  "description": "Test resource that shows an alert.",
-  "versions": {
-    "1": { "added": {} },
-    "2": { "added": {}, "notes": "Different alert text." }
-  }
-}

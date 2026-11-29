@@ -1,6 +1,5 @@
 {
-  "owner": "danperry",
-  "current": 3,
+  "current": 1,
   "description": "The signed JSON tree. Reserved property names: owner, seq, signature, and { \"#\": hash } for a left-out part. An owner signs its branch down to the next owner. path is a list of keys.",
   "versions": {
     "1": {
@@ -14,20 +13,12 @@
         "update(tree, path, value, entity)": "Sets (or deletes, if value is undefined) the value at path; the owner of that spot bumps seq and signs again. Throws if entity isn't that owner. Async.",
         "delegate(tree, path, delegateEntity, entity)": "Gives the branch at path to delegateEntity, replacing what was there. The new owner then signs it. Async.",
         "isObject(value)": "True for objects and arrays.",
-        "isStub(value)": "True for { \"#\": hash }."
-      }
-    },
-    "2": {
-      "added": {
+        "isStub(value)": "True for { \"#\": hash }.",
         "entityLists(tree, path)": "The entities lists a node at path can use for its owner id, nearest last.",
         "findEntity(tree, path, id)": "The record a node at path would get for owner id, or null.",
         "addEntity(tree, path, newEntity, entity)": "Adds newEntity to the entities list of the owned branch at path. Only its owner may. Async."
       },
-      "notes": "owner is now an id, looked up in the entities lists of the owned branches above (nearest first, up to the root). delegate lists the new owner in the delegator's entities if it isn't known above. verifyBranch(node, lists) takes the lists from above. Trees with whole records in owner still work."
-    },
-    "3": {
-      "added": {},
-      "notes": "The root's owner is looked up in the root's own entities list: verifyBranch(root) works on its own, and verify(tree, core) takes the root owner from the root's list (or core if it isn't listed) and checks it matches core's id and publicKey."
+      "notes": "owner is an id, looked up in the entities lists of the owned branches above (nearest first, up to the root). The root's owner is looked up in the root's own list, and verify checks it matches core. Trees with whole records in owner still work."
     }
   }
 }

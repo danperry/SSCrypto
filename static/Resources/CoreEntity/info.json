@@ -1,20 +1,15 @@
 {
-  "owner": "danperry",
-  "current": 2,
+  "current": 1,
   "description": "The record of the entity that owns the root of the tree.",
   "versions": {
     "1": {
       "added": {
-        "id": "The entity id, 'danperry'.",
+        "id": "The entity id, 'defaultPlatformOwner'.",
         "type": "'User'.",
-        "name": "'Dan Perry'.",
+        "name": "'Default Platform Owner'.",
         "scheme": "'Ed25519'.",
-        "publicKey": "Base64 public key. Empty in v1."
+        "publicKey": "Base64 public key, read from coreEntity.json next to index.html."
       }
-    },
-    "2": {
-      "added": {},
-      "notes": "publicKey is read from coreEntity.json next to index.html."
     }
   }
 }

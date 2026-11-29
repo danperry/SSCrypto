@@ -1,5 +1,6 @@
 // Tests every resource version. For each version it checks that:
-//  - it loads (a module signed by its owner)
+//  - tree.json holds the same code as its resource.js (run node node/sign.js if not)
+//  - it loads from tree.json (a module signed by the root owner)
 //  - it still has everything the previous version had (resources only expand)
 //  - it has everything info.json says was added in it and earlier versions
 //  - the tests in its own tests folder AND every earlier version's tests pass
@@ -11,6 +12,7 @@ const { pathToFileURL } = require('url');
 
 const root = path.join(__dirname, '..');
 const resources = path.join(root, 'static', 'Resources');
+const tree = JSON.parse(fs.readFileSync(path.join(root, 'tree.json'), 'utf8'));
 
 // Just enough of a browser for the resources to run in Node (tests never write to disk).
 const browser = require('./browser');
@@ -50,6 +52,10 @@ async function main() {
 
     for (const version of versions) {
       console.log(`${id} v${version}`);
+      const code = fs.readFileSync(path.join(resources, id, String(version), 'resource.js'), 'utf8');
+      if (tree.resources?.platform?.[id]?.versions?.[version]?.code !== code) {
+        fail('tree.json has different code than resource.js; run node node/sign.js');
+      }
       let resource;
       try {
         resource = await Network.loadResource(id, version);

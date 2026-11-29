@@ -1,7 +1,7 @@
 // Each test gets the baseApp version being tested: this one or a newer one.
 import assert from "node:assert/strict";
 
-const Tree = await Network.loadResource("Tree", 2);
+const Tree = await Network.loadResource("Tree", 1);
 const { User } = await Network.loadResource("Entity", 1);
 
 // Runs baseApp with no tree.json on "disk", so a real tree.json in the repo doesn't get in the way.
@@ -29,8 +29,8 @@ export default {
 		localStorage.removeItem("SSCrypto.tree");
 		await runWithoutDisk(baseApp);
 		const tree = savedTree();
-		assert.equal(tree.owner, "danperry");
-		assert.deepEqual(Object.keys(tree.entities).sort(), ["alice", "club", "danperry"]);
+		assert.equal(tree.owner, "defaultPlatformOwner");
+		assert.deepEqual(Object.keys(tree.entities).sort(), ["alice", "club", "defaultPlatformOwner"]);
 		assert.equal(tree.games.owner, "alice");
 		assert.deepEqual(Object.keys(tree.games.entities).sort(), ["bob", "carol", "gamers"]);
 		assert.equal(tree.games.arcade.owner, "gamers");
@@ -47,7 +47,7 @@ export default {
 		localStorage.setItem("SSCrypto.tree", JSON.stringify(old));
 		await runWithoutDisk(baseApp);
 		const tree = savedTree();
-		assert.equal(tree.owner, "danperry");
+		assert.equal(tree.owner, "defaultPlatformOwner");
 		assert.deepEqual(tree.notes, { created: "2026-01-01" });
 		assert.ok(tree.entities.alice);
 		assert.equal(await Tree.verify(tree, root()), true);

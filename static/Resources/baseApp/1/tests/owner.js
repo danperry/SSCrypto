@@ -8,7 +8,7 @@ export default {
 		const output = document.body.children[document.body.children.length - 1].textContent;
 		const json = output.slice(output.indexOf("The tree: ") + "The tree: ".length, output.indexOf("\n\nTree verifies"));
 		const tree = JSON.parse(json);
-		assert.equal(tree.owner, "danperry");
-		assert.equal(tree.entities.danperry.id, "danperry");
+		assert.equal(tree.owner, "defaultPlatformOwner");
+		assert.equal(tree.entities.defaultPlatformOwner.id, "defaultPlatformOwner");
 	}
 };

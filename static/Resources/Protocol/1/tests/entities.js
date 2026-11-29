@@ -1,7 +1,7 @@
 // Each test gets the Protocol version being tested: this one or a newer one.
 import assert from "node:assert/strict";
 
-const Tree = await Network.loadResource("Tree", 2);
+const Tree = await Network.loadResource("Tree", 1);
 const { User, Population } = await Network.loadResource("Entity", 1);
 const dan = await User.create("dan", "Dan");
 const alice = await User.create("alice", "Alice");

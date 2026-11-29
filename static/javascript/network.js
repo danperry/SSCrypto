@@ -1,16 +1,25 @@
+// Loads resources from the tree. Every resource lives in tree.json, in the root's
+// resources.platform object:
+//
+//   resources: { platform: { <id>: { current, description, versions: { <version>: { added, code, signature } } } } }
+//
+// They belong to the root's owner, the CoreEntity in coreEntity.json.
+//
 // Each resource version only runs once; later loads get the same result.
 const loaded = {};
+let tree;
 let core;
 
 export default class Network {
 	// Loads a resource (a standard module) and returns its exports.
 	static async loadResource(id, version){
-		const folder = new URL(`../Resources/${id}/`, import.meta.url);
 		try {
-			const info = await (await fetch(new URL("info.json", folder), { cache: "no-cache" })).json();
-			version = version || info.current;
+			tree = tree || fetch(new URL("../../tree.json", import.meta.url), { cache: "no-cache" }).then(response => response.json());
+			const resource = (await tree).resources?.platform?.[id];
+			if (!resource) throw new Error("not in the tree's resources.platform");
+			version = version || resource.current;
 			const key = `${id}/${version}`;
-			if (!loaded[key]) loaded[key] = run(id, version, info.owner, new URL(`${version}/resource.js`, folder));
+			if (!loaded[key]) loaded[key] = run(id, version, resource);
 			return await loaded[key];
 		} catch (error) {
 			throw new Error(`Failed to load resource "${id}": ${error.message}`);
@@ -18,40 +27,27 @@ export default class Network {
 	}
 }
 
-async function run(id, version, owner, url){
-	try {
-		return await check(id, version, owner, url, "force-cache");
-	} catch (error) {
-		// The cached copy may be out of date (for example re-signed since), so try a fresh copy once.
-		return await check(id, version, owner, url, "reload");
-	}
-}
-
-// Fetches a version, checks its signature, then imports the exact text that was checked.
+// Checks a version's signature, then imports the exact code that was checked.
 // Its exports are what loadResource returns.
-async function check(id, version, owner, url, cache){
-	const text = await (await fetch(url, { cache })).text();
-	if (!await signedBy(owner, id, version, text)) throw new Error(`Version ${version} isn't signed by "${owner}"`);
-	return import("data:text/javascript," + encodeURIComponent(text));
+async function run(id, version, resource){
+	const { code, signature } = resource.versions?.[version] || {};
+	if (code === undefined) throw new Error(`No version ${version}`);
+	if (!await signedByCore(`${id}/${version}\n` + code, signature)) throw new Error(`Version ${version} isn't signed by the root owner`);
+	return import("data:text/javascript," + encodeURIComponent(code));
 }
 
-// The first line of a resource.js is "// signature: <base64>": the owner's Ed25519
-// signature over "<id>/<version>\n" plus the rest of the file.
-async function signedBy(owner, id, version, text){
-	const firstLine = text.slice(0, text.indexOf("\n"));
-	if (!firstLine.startsWith("// signature: ")) return false;
-	const signature = fromBase64(firstLine.slice("// signature: ".length).trim());
-	const message = new TextEncoder().encode(`${id}/${version}\n` + text.slice(firstLine.length + 1));
-
-	// For now only the root owner (CoreEntity) can own resources. Later, owners will come from the tree.
+// signature is the root owner's Ed25519 signature over "<id>/<version>\n" plus the code.
+// (The root's signature covers resources.platform too, but checking that needs the
+// Tree resource, so each version also carries its own signature.)
+async function signedByCore(text, signature){
 	core = core || fetch(new URL("../../coreEntity.json", import.meta.url), { cache: "no-cache" }).then(response => response.json());
-	const { id: coreId, publicKey } = await core;
-	if (owner !== coreId) throw new Error(`Unknown owner "${owner}"`);
+	const { publicKey } = await core;
+	if (!signature) return false;
 	const key = await crypto.subtle.importKey("raw", fromBase64(publicKey), { name: "Ed25519" }, false, ["verify"]);
-	return crypto.subtle.verify("Ed25519", key, signature, message);
+	return crypto.subtle.verify("Ed25519", key, fromBase64(signature), new TextEncoder().encode(text));
 }
 
-// Resources are imported from their checked text, which has no file location to
+// Resources are imported from their checked code, which has no file location to
 // import from, so they use Network as a global.
 globalThis.Network = Network;
 

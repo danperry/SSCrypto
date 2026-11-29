@@ -1,4 +1,3 @@
-// signature: UrK2v2ZLUJIRvnaYeAs/31lTnsb0tM90+PmE2sfCRrDmCq0qBLaCqbzc2bFRx5RZ6h2eFsb6jAjzt/SnA3aMBw==
 // Crypto: JSON in one exact text form, SHA-256 hashing, and signing schemes.
 
 // JSON with object keys sorted, so the same data always gives the same text.

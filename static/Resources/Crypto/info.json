@@ -1,5 +1,4 @@
 {
-  "owner": "danperry",
   "current": 1,
   "description": "JSON in one exact text form, SHA-256 hashing, and signing schemes.",
   "versions": {
