@@ -1,7 +1,7 @@
 # Keys
 
 `defaultPlatformOwner.json` is the **private** key of the Default Platform Owner, the
-CoreEntity that owns the root of the tree and signs every resource (its public key is
+CoreEntity that owns the root of the Tree of Life and signs every resource (its public key is
 in `../coreEntity.json`). `node node/sign.js` uses it.
 
 **It's committed here on purpose, for now**, so the first release can be built and

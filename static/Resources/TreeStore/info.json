@@ -1,6 +1,6 @@
 {
   "current": 1,
-  "description": "Keeps the tree between page loads: in localStorage and tree.json next to index.html. load() keeps the copy with the higher root seq. Saving also sends it to the local server (node/app.js), which writes tree.json to disk.",
+  "description": "Keeps the Tree of Life between page loads: in localStorage and tree.json next to index.html. load() keeps the copy with the higher root seq. Saving also sends it to the local server (node/app.js), which writes tree.json to disk.",
   "versions": {
     "1": {
       "added": {

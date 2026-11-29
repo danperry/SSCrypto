@@ -43,7 +43,12 @@ export default {
 		localStorage.removeItem("SSCrypto.coreKey");
 		await baseApp.run();
 		assert.ok(lastOutput().includes("Saved tree (loaded from disk"));
-		assert.ok(lastOutput().includes('"platform": [\n'));
+		// The page shows the tree (with its resources) before the demo.
+		const texts = [];
+		const walk = element => { texts.push(element.textContent); (element.children || []).forEach(walk); };
+		document.body.children.forEach(walk);
+		assert.ok(texts.includes("resources {1}"));
+		assert.ok(texts.some(text => /^platform \{\d+\}$/.test(text)));
 		localStorage.removeItem("SSCrypto.tree");
 	}
 };

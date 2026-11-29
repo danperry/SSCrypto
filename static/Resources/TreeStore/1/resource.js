@@ -1,4 +1,4 @@
-// TreeStore: keeps the tree between page loads.
+// TreeStore: keeps the Tree of Life between page loads.
 //
 // The tree is kept in localStorage and in tree.json next to index.html. load() reads
 // both and keeps the one whose root seq is higher (localStorage when they're equal),

@@ -1,4 +1,5 @@
-// baseApp: a demo of the signed tree, queries and the protocol, plus the saved tree.
+// baseApp: shows the Tree of Life (tree.json) as a collapsible tree, describes its
+// sections, and runs a demo of signing, queries and the protocol.
 const { User, Population } = await Network.loadResource("Entity", 1);
 const CoreEntity = await Network.loadResource("CoreEntity", 1);
 const Tree = await Network.loadResource("Tree", 1);
@@ -6,13 +7,33 @@ const Query = await Network.loadResource("Query", 1);
 const Protocol = await Network.loadResource("Protocol", 1);
 const TreeStore = await Network.loadResource("TreeStore", 1);
 
-// Runs the demo and shows the results on the page.
+// What each top-level section of the Tree of Life is for.
+const sections = {
+	owner: "The id of the entity that owns the root: the Default Platform Owner (the CoreEntity). Its public key is in coreEntity.json.",
+	seq: "The root's update counter. It goes up by one on every change to the root, so a bigger seq means a newer copy.",
+	entities: "The entities the root owner lists, by id: users and groups (Populations), each with its public key. Branches below look owner ids up here.",
+	signature: "The root owner's signature over the root's hash. It covers everything in the root down to the next owned branch, including resources.",
+	notes: "Notes kept by the root owner, such as when the tree was created.",
+	games: "A demo branch owned by Alice, with her own users (Bob, Carol) and an arcade branch owned by the Gamers group.",
+	club: "A demo branch owned by the Club group, with its own user (Dave) and a meetings branch owned by its Committee.",
+	documentation: "Plain-language documentation of the protocol peers use to ask for and hand over parts of the Tree of Life.",
+	resources: "The code the platform runs. resources.platform holds every platform resource (Tree, Query, baseApp, ...): its description, and for each version its code and the owner's signature. The code is left out above until you load it."
+};
+
+// Shows the page: the Tree of Life at the top, descriptions of its sections, then the demo.
 export async function run() {
+	const page = document.createElement("div");
 	const output = document.createElement("pre");
-	document.body.append(output);
 	function log(label, value) {
 		output.textContent += label + (value === undefined ? "" : " " + JSON.stringify(value, null, 2)) + "\n\n";
 	}
+	function add(tag, text) {
+		const element = document.createElement(tag);
+		element.textContent = text;
+		page.append(element);
+		return element;
+	}
+	document.body.append(page);
 
 	// The platform owner's key, kept in this browser. Its id and name always come from
 	// CoreEntity, so a key saved under an older name still works.
@@ -25,6 +46,25 @@ export async function run() {
 		owner = await User.create(CoreEntity.id, CoreEntity.name);
 		try { localStorage.setItem("SSCrypto.coreKey", JSON.stringify(owner)); } catch (error) {}
 	}
+
+	add("h1", "The Tree of Life");
+	const saved = await savedTree(owner, log);
+	if (saved) {
+		add("p", "Everything on the platform lives in this one signed JSON tree. Click a branch to open or close it. Parts marked \"not loaded\" were left out of what this page asked for; click \"load branch\" to ask for them.");
+		add("p", `Signed by the ${CoreEntity.name}: ${await Tree.verify(saved, CoreEntity) ? "yes" : "no (this browser's own demo tree)"}. Root seq ${saved.seq}.`);
+		// Ask for the whole tree but leave out the resources' code, like a peer asking a server.
+		const reply = await Protocol.handle(saved, { type: "get", query: { omit: ["$.resources.platform.*.versions.*.code"] } });
+		page.append(treeView("Tree of Life", reply.tree, [], true, saved));
+
+		add("h2", "The sections of the Tree of Life");
+		for (const key of Object.keys(saved)) {
+			if (sections[key]) add("p", `${key}: ${sections[key]}`);
+		}
+	}
+
+	add("h2", "Demo: signing, queries and the protocol");
+	add("p", "A small tree built in memory each time the page loads (it isn't saved): the root owner delegates branches to Alice and the Club, then queries it, tampers with it and passes an update between two peers. Every check below should come out as shown.");
+	document.body.append(output);
 
 	let core = { ...CoreEntity };
 	if (core.publicKey !== owner.publicKey) {
@@ -78,12 +118,15 @@ export async function run() {
 	log("Peer tree verifies:", await Tree.verify(peer, core));
 	log("Same update sent again:", await Protocol.handle(peer, put));
 
-	// The saved tree, kept between page loads (the newer of localStorage and tree.json).
+}
+
+// The saved Tree of Life (the newer of localStorage and tree.json), saved again.
+// Returns null if it isn't signed by CoreEntity or by this browser's demo key.
+async function savedTree(owner, log) {
 	let { tree: saved, from } = await TreeStore.load();
-	// It's signed by CoreEntity (the real tree.json), or by this browser's demo key.
-	if (saved && !await Tree.verify(saved, CoreEntity) && !await Tree.verify(saved, core)) {
+	if (saved && !await Tree.verify(saved, CoreEntity) && !await Tree.verify(saved, owner.record())) {
 		log(`The saved tree from ${from} isn't signed by this root owner, so it was left alone.`);
-		return;
+		return null;
 	}
 	if (!saved || !saved.entities) {
 		// New, or from before entities lists: start the starter tree, keeping any notes.
@@ -91,9 +134,53 @@ export async function run() {
 		saved = await makeStarterTree(owner, saved?.notes || { created: new Date().toISOString() });
 	}
 	const reachedDisk = await TreeStore.save(saved);
-	const platform = saved.resources?.platform;
-	const shown = platform ? { ...saved, resources: { ...saved.resources, platform: Object.keys(platform) } } : saved;
-	log(`Saved tree (loaded from ${from}; saved to localStorage${reachedDisk ? " and tree.json" : ""}; platform resources shown by name only):`, shown);
+	log(`Saved tree (loaded from ${from}; saved to localStorage${reachedDisk ? " and tree.json" : ""}). It's shown at the top of the page.`);
+	return saved;
+}
+
+// One node of the tree as HTML: objects and arrays are collapsible <details>, values
+// are lines of text, and a left-out part ({ "#": hash }) gets a "load branch" link.
+// The link sends a "get" message for that path to the full tree and shows the answer.
+function treeView(key, value, path, open, full) {
+	if (Tree.isStub(value)) {
+		const line = document.createElement("div");
+		const link = document.createElement("a");
+		link.href = "#";
+		link.textContent = "load branch";
+		link.onclick = async event => {
+			event.preventDefault();
+			const select = "$" + path.map(step => typeof step === "number" ? `[${step}]` : `['${step}']`).join("");
+			const reply = await Protocol.handle(full, { type: "get", query: { select } });
+			line.replaceWith(treeView(key, Tree.get(reply.tree, path), path, true, full));
+		};
+		line.append(`${key}: not loaded `, link);
+		return line;
+	}
+	if (typeof value === "string" && value.includes("\n")) {
+		const details = document.createElement("details");
+		const summary = document.createElement("summary");
+		const text = document.createElement("pre");
+		summary.textContent = `${key}: ${value.split("\n").length} lines`;
+		text.textContent = value;
+		details.append(summary, text);
+		return details;
+	}
+	if (!Tree.isObject(value)) {
+		const line = document.createElement("div");
+		line.textContent = `${key}: ${JSON.stringify(value)}`;
+		return line;
+	}
+	const details = document.createElement("details");
+	const summary = document.createElement("summary");
+	const keys = Object.keys(value);
+	details.open = open;
+	summary.textContent = Array.isArray(value) ? `${key} [${keys.length}]` : `${key} {${keys.length}}`;
+	details.append(summary);
+	for (const child of keys) {
+		const step = Array.isArray(value) ? Number(child) : child;
+		details.append(treeView(child, value[child], [...path, step], false, full));
+	}
+	return details;
 }
 
 // A starter tree: the current users in the root's entities list, and two owned

@@ -1,4 +1,4 @@
-// Tree: the signed JSON tree.
+// Tree: the Tree of Life, a signed JSON tree.
 //
 // Reserved property names:
 //   owner     - on a node, gives that branch to an entity: its id (or, in older trees, its whole record)

@@ -1,6 +1,6 @@
 {
   "current": 1,
-  "description": "Pick part of the tree with a subset of JSONPath (RFC 9535): $, .name, ['name'], [0], *, [*], and .. for any depth.",
+  "description": "Pick part of the Tree of Life (or any signed tree) with a subset of JSONPath (RFC 9535): $, .name, ['name'], [0], *, [*], and .. for any depth.",
   "versions": {
     "1": {
       "added": {

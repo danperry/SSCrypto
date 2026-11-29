@@ -8,7 +8,7 @@
 //   answers "not found". A PUT writes the file only if saveToDisk is true (the tests
 //   never write to disk); otherwise it answers "not ok", like a server that can't save.
 // - localStorage is kept in memory, so TreeStore always falls back to tree.json.
-// - document has a baseURI (the repo root) and a body the demo can write into.
+// - document has a baseURI (the repo root) and a body the page can add elements to.
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL, fileURLToPath } = require('url');
@@ -42,7 +42,7 @@ module.exports = function setUp({ saveToDisk = false } = {}) {
   globalThis.alert = () => {};
   globalThis.document = {
     baseURI: pathToFileURL(root + '/').href,
-    createElement: () => ({ textContent: '' }),
+    createElement: tag => ({ tagName: tag, textContent: '', children: [], append(...items) { this.children.push(...items); } }),
     body: { children: [], append(child) { this.children.push(child); } }
   };
 };
