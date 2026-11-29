@@ -1,4 +1,3 @@
-// signature: TnJBGl6DnN9BMBsESfxtgxAPRQK6n18T7S2aHDuVRlVz4lUnmlLIhu0DSebI95H8LphMRqQQbzHuC6vjQ24aAw==
 // Query: pick part of the tree with a small piece of JSONPath (RFC 9535).
 //
 //   $          the root
@@ -74,8 +73,9 @@ export async function run(tree, { select = "$", omit = [] } = {}) {
 		if (!Tree.isObject(node)) return node;
 		const result = Array.isArray(node) ? [] : {};
 		for (const key of childKeys(node)) {
-			// Owned nodes above a selection keep what's needed to check their signature.
-			const needed = !inside && ["owner", "seq", "signature"].includes(key);
+			// Owned nodes above a selection keep what's needed to check their signatures,
+			// including their entities lists, which branches below look owners up in.
+			const needed = !inside && ["owner", "entities", "seq", "signature"].includes(key);
 			result[key] = needed ? node[key] : await copy(node[key], [...path, key], inside);
 		}
 		return result;

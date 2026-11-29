@@ -1,9 +1,10 @@
-// signature: 0ceFF8tv83JiJUREr6OjFXv94Asar2BO9YoKRjWMuszpZiRhw3ZxEcouZp06qHmbZN+Afjiq3tp7o+pKgMnBCA==
 // TreeStore: keeps the tree between page loads.
 //
-// The tree is kept in localStorage. When localStorage is empty, it's loaded from
-// tree.json next to index.html. For now, saving also sends it to the local server
-// (node/app.js), which writes tree.json to disk; anywhere else that part quietly fails.
+// The tree is kept in localStorage and in tree.json next to index.html. load() reads
+// both and keeps the one whose root seq is higher (localStorage when they're equal),
+// so a tree.json changed outside the browser wins. For now, saving also sends it to
+// the local server (node/app.js), which writes tree.json to disk; anywhere else that
+// part quietly fails.
 const key = "SSCrypto.tree";
 
 function treeFile() {
@@ -12,14 +13,16 @@ function treeFile() {
 
 // Returns { tree, from }: from is "localStorage" or "disk", or tree and from are null if nothing is saved.
 export async function load() {
-	try {
-		const saved = localStorage.getItem(key);
-		if (saved) return { tree: JSON.parse(saved), from: "localStorage" };
-	} catch (error) {}
+	let local = null;
+	let disk = null;
+	try { local = JSON.parse(localStorage.getItem(key)); } catch (error) {}
 	try {
 		const response = await fetch(treeFile(), { cache: "no-cache" });
-		if (response.ok) return { tree: await response.json(), from: "disk" };
+		if (response.ok) disk = await response.json();
 	} catch (error) {}
+
+	if (disk && (!local || (disk.seq || 0) > (local.seq || 0))) return { tree: disk, from: "disk" };
+	if (local) return { tree: local, from: "localStorage" };
 	return { tree: null, from: null };
 }
 

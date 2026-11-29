@@ -1,18 +1,26 @@
-// Signs every static/Resources/<id>/<version>/resource.js with the root owner's key,
-// by writing "// signature: <base64>" as the first line. Files already signed
-// correctly are left alone.
+// Puts every resource into tree.json and signs it with the platform owner's key.
+//
+// For each static/Resources/<id>/ it reads info.json and each version's resource.js,
+// signs "<id>/<version>\n" plus the code, and writes them all into the root's
+// platformResources object in tree.json. If that changed, the root's seq goes up by
+// one and the root is signed again.
 //
 // Run: node node/sign.js [private key file]
-// The key file (default ~/.sscrypto/core-key.json) holds the private key as JWK,
-// or a saved User with a "privateKey" property. Keep it out of this repo.
+// The key file (default keys/defaultPlatformOwner.json) holds a saved User with a
+// "privateKey" property (JWK), or just the JWK.
+//
+// WARNING: for now the private key is committed to this repo on purpose, so anyone
+// who can read the repo (or the deployed site) can sign as the platform owner.
+// Make a new key, keep it out of git, and update coreEntity.json before a real release.
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
+const browser = require('./browser');
 
 const root = path.join(__dirname, '..');
 const resources = path.join(root, 'static', 'Resources');
-const keyFile = process.argv[2] || path.join(os.homedir(), '.sscrypto', 'core-key.json');
+const treeFile = path.join(root, 'tree.json');
+const keyFile = process.argv[2] || path.join(root, 'keys', 'defaultPlatformOwner.json');
 
 const saved = JSON.parse(fs.readFileSync(keyFile, 'utf8'));
 const privateKey = crypto.createPrivateKey({ key: saved.privateKey || saved, format: 'jwk' });
@@ -26,26 +34,44 @@ if (publicBase64 !== core.publicKey) {
   process.exit(1);
 }
 
-for (const id of fs.readdirSync(resources)) {
+// Every resource, with its code and signatures, as it goes in the tree.
+const platformResources = {};
+for (const id of fs.readdirSync(resources).sort()) {
   const infoFile = path.join(resources, id, 'info.json');
   if (!fs.existsSync(infoFile)) continue;
-  if (JSON.parse(fs.readFileSync(infoFile, 'utf8')).owner !== core.id) continue;
+  const info = JSON.parse(fs.readFileSync(infoFile, 'utf8'));
 
-  for (const version of fs.readdirSync(path.join(resources, id))) {
-    const file = path.join(resources, id, version, 'resource.js');
-    if (!fs.existsSync(file)) continue;
-
-    let text = fs.readFileSync(file, 'utf8');
-    let oldSignature = '';
-    if (text.startsWith('// signature: ')) {
-      oldSignature = text.slice('// signature: '.length, text.indexOf('\n'));
-      text = text.slice(text.indexOf('\n') + 1);
-    }
-    const message = Buffer.from(`${id}/${version}\n` + text);
-    if (oldSignature && crypto.verify(null, message, publicKey, Buffer.from(oldSignature, 'base64'))) continue;
-
-    const signature = crypto.sign(null, message, privateKey).toString('base64');
-    fs.writeFileSync(file, `// signature: ${signature}\n` + text);
-    console.log(`signed ${id}/${version}`);
+  for (const version of Object.keys(info.versions)) {
+    const code = fs.readFileSync(path.join(resources, id, version, 'resource.js'), 'utf8');
+    const signature = crypto.sign(null, Buffer.from(`${id}/${version}\n` + code), privateKey).toString('base64');
+    info.versions[version] = { ...info.versions[version], code, signature };
   }
+  platformResources[id] = info;
 }
+
+async function main() {
+  const tree = JSON.parse(fs.readFileSync(treeFile, 'utf8'));
+  const changed = JSON.stringify(tree.platformResources) !== JSON.stringify(platformResources);
+  tree.platformResources = platformResources;
+  // The loader reads the resources from tree.json, so write them before loading Tree.
+  fs.writeFileSync(treeFile, JSON.stringify(tree, null, 2) + '\n');
+
+  browser({ saveToDisk: false });
+  const Network = await browser.loadNetwork();
+  const Tree = await Network.loadResource('Tree', 1);
+  const { User } = await Network.loadResource('Entity', 1);
+  const owner = new User({ ...saved, id: core.id });
+
+  const rootSigned = await owner.verify(await Tree.contentHash(tree), tree.signature);
+  if (!changed && rootSigned) return console.log('tree.json is already up to date.');
+
+  tree.seq = (tree.seq || 0) + 1;
+  await Tree.sign(tree, owner);
+  fs.writeFileSync(treeFile, JSON.stringify(tree, null, 2) + '\n');
+  console.log(`Signed ${Object.keys(platformResources).length} resources into tree.json (root seq ${tree.seq}).`);
+}
+
+main().catch(error => {
+  console.error(error.message);
+  process.exit(1);
+});

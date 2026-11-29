@@ -37,6 +37,8 @@ jobs:
           node-version: 22
       - name: Test resources
         run: node node/test.js
+      - name: Check tree.json signatures
+        run: node node/check-tree.js
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact

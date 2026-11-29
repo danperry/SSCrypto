@@ -1,5 +1,4 @@
 {
-  "owner": "danperry",
   "current": 1,
   "description": "Entities that can own parts of the tree.",
   "versions": {

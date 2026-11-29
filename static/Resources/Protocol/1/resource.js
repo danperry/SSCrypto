@@ -1,4 +1,3 @@
-// signature: Wxj9/ucl0evKDHV//hsAeV+LSD0VodqrwoeFl6gSnbc9rZ5g/gEwgdYv3wuFkJCSt9r67Ucc7Lg4eymr2ylXBw==
 // Protocol: the messages peers send each other about the tree.
 //
 //   { type: "get", query: { select, omit } }       -> { type: "result", tree }
@@ -30,7 +29,7 @@ export async function put(tree, path, branch) {
 	if (!Tree.isObject(current) || !current.owner) throw new Error(`No owned branch at ${JSON.stringify(path)}`);
 	if (Crypto.canonical(branch.owner) !== Crypto.canonical(current.owner)) throw new Error("Owner doesn't match");
 	if (!(branch.seq > current.seq)) throw new Error("Not newer than what we have");
-	if (!await Tree.verifyBranch(branch)) throw new Error("Bad signature");
+	if (!await Tree.verifyBranch(branch, Tree.entityLists(tree, path))) throw new Error("Bad signature");
 	keepNewer(current, branch);
 	// Swap the contents in place, so the node stays where it is in the tree.
 	for (const key of Object.keys(current)) delete current[key];
