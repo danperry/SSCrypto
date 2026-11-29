@@ -1,6 +1,6 @@
 {
   "current": 1,
-  "description": "The signed JSON tree. Reserved property names: owner, seq, signature, and { \"#\": hash } for a left-out part. An owner signs its branch down to the next owner. path is a list of keys.",
+  "description": "The Tree of Life: a signed JSON tree. Reserved property names: owner, seq, signature, and { \"#\": hash } for a left-out part. An owner signs its branch down to the next owner. path is a list of keys.",
   "versions": {
     "1": {
       "added": {

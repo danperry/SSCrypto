@@ -8,7 +8,7 @@
 
 ## Resources
 
-Resources are standard JavaScript modules that live in the tree: `tree.json` has a root-level `resources` object whose `platform` field holds them: `resources.platform` is `{ <id>: { current, description, versions: { <version>: { added, notes, code, signature } } } }`. The source files they're built from are in `static/Resources/`.
+Resources are standard JavaScript modules that live in the Tree of Life: `tree.json` has a root-level `resources` object whose `platform` field holds them: `resources.platform` is `{ <id>: { current, description, versions: { <version>: { added, notes, code, signature } } } }`. The source files they're built from are in `static/Resources/`.
 
 - Each folder in `static/Resources/` is a resource named by the folder (for example `Tree`, `baseApp`). It has `info.json` (`current`, `description`, and for each version `added`: each property or function with its parameters, e.g. `"hash(text)"`, mapped to a description, plus optional `notes`) and a numbered folder per version with `resource.js` and `tests/`.
 - **For now every resource is version 1 and is changed in place**, until the first release has version control. Edit `static/Resources/<id>/1/resource.js` directly; don't add version 2. Dependencies load with `const Tree = await Network.loadResource("Tree", 1);`.
