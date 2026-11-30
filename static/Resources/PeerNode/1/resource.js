@@ -7,7 +7,11 @@
 //              web address it says it can be reached at); the answer lists the other
 //              peers this node knows that can take WebRTC links
 //   peers      the peers this node knows, and in "list" each one's type ("browser" or
-//              "server") and a server's address
+//              "server") and a server's address. Browser nodes and servers are equal
+//              peers; only WebRTC links are browser to browser (servers have no WebRTC).
+//   ping       "are you there?": answered with { type: "pong", id }. Every 60 seconds a
+//              node pings its servers and linked peers, and drops any that don't answer
+//              within 60 seconds (a server it keeps pinging, and uses again once it answers).
 //   signal     a signed WebRTC message for another peer: used if it's for us, passed on
 //              over an open link to that peer, or kept until that peer asks for its inbox
 //   inbox      a signed request for the messages waiting for you (signals and updates)
@@ -32,7 +36,8 @@ const Protocol = await Network.loadResource("Protocol", 1);
 const Tree = await Network.loadResource("Tree", 1);
 
 const maxAge = 60 * 1000;        // signed messages are good for a minute
-const peerLife = 2 * 60 * 1000;  // a peer that hasn't said hello for 2 minutes is forgotten
+const peerLife = 60 * 1000;      // a peer that hasn't said hello for 60 seconds is dropped
+const pingEvery = 60 * 1000;     // how often to ping, and how long to wait for an answer
 const maxWaiting = 50;           // messages kept for one peer
 const iceServers = [{ urls: "stun:stun.l.google.com:19302" }];
 
@@ -86,6 +91,7 @@ export class PeerNode {
 		this.connections = {};  // id -> RTCPeerConnection
 		this.seen = new Set();  // signatures of signals already handled
 		this.heard = [];        // the peers the last tick() heard about
+		this.lastPing = 0;
 	}
 
 	// from: the link the message came from, if any (so an update isn't sent back to it).
@@ -98,6 +104,7 @@ export class PeerNode {
 				if (type === "put" && reply.type === "ok") await this.accepted(message.path, from);
 				return reply;
 			}
+			if (type === "ping") return { type: "pong", id: this.id };
 			if (type === "peers") return { type: "peers", peers: this.knownPeers(), list: this.peerList() };
 			if (!["hello", "signal", "inbox"].includes(type)) throw new Error(`Unknown message type "${type}"`);
 			if (!await verify(message)) throw new Error("Bad signature");
@@ -133,16 +140,39 @@ export class PeerNode {
 	}
 
 	// Every peer we're in touch with: the ones that said hello lately, the ones we're
-	// linked to, and the servers we poll. { id, type: "browser" or "server", address }
+	// linked to, and the servers we poll. { id, type: "browser" or "server", address },
+	// plus lost: true for a server that didn't answer our last ping.
 	peerList() {
 		this.knownPeers(); // forgets the old ones
 		const list = Object.entries(this.peers).map(([id, peer]) => ({ id, type: peer.server ? "server" : "browser", address: peer.address }));
 		for (const id of Object.keys(this.links)) if (!this.peers[id]) list.push({ id, type: "browser" });
 		for (const server of this.servers) {
 			const address = server.url?.replace(/\/api$/, "");
-			if (address && !list.some(peer => peer.address === address)) list.push({ type: "server", address });
+			const known = list.find(peer => (server.id && peer.id === server.id) || (address && peer.address === address));
+			if (known) Object.assign(known, { type: "server", address: known.address || address, lost: server.lost });
+			else if (address || server.id) list.push({ id: server.id, type: "server", address, lost: server.lost });
 		}
 		return list;
+	}
+
+	// Pings our servers and linked peers. A linked peer that doesn't answer within 60
+	// seconds is dropped; a server is marked lost (left out of tick) until it answers again.
+	ping() {
+		this.lastPing = Date.now();
+		const ask = link => Promise.race([
+			Promise.resolve().then(() => link.ask({ type: "ping" })).catch(() => null),
+			new Promise(resolve => setTimeout(resolve, pingEvery))
+		]);
+		for (const [id, link] of Object.entries(this.links)) {
+			ask(link).then(answer => answer?.type === "pong" || this.drop(id));
+		}
+		for (const server of this.servers) {
+			ask(server).then(answer => {
+				server.lost = answer?.type !== "pong";
+				if (!server.lost) server.id = answer.id;
+				this.onUpdate?.();
+			});
+		}
 	}
 
 	// After a put changed our tree: save, take it in if we're its integrator, and send it on.
@@ -193,8 +223,10 @@ export class PeerNode {
 	// Says hello to the servers, picks up waiting messages, asks linked peers who they
 	// know, and (in a browser) links to every peer it hears about. Call it every few seconds.
 	async tick() {
+		if (Date.now() - this.lastPing >= pingEvery) this.ping();
 		const heard = [];
 		for (const server of this.servers) {
+			if (server.lost) continue;
 			try {
 				const hello = { type: "hello", server: this.isServer, ...(this.address && { address: this.address }) };
 				heard.push(...((await server.ask(await sign(hello, this.keys))).peers || []));
@@ -243,10 +275,10 @@ export class PeerNode {
 	}
 
 	drop(to) {
-		if (!this.connections[to]) return;
+		delete this.links[to];
+		if (!this.connections[to]) return this.onUpdate?.();
 		this.connections[to].close();
 		delete this.connections[to];
-		delete this.links[to];
 		this.onUpdate?.();
 	}
 
@@ -296,7 +328,7 @@ function channelLink(channel, node, id) {
 			return new Promise(resolve => {
 				const number = ++count;
 				pending[number] = resolve;
-				setTimeout(() => pending[number] && resolve({ type: "error", message: "No answer" }), 10000);
+				setTimeout(() => pending[number] && resolve({ type: "error", message: "No answer" }), pingEvery);
 				channel.send(JSON.stringify({ ask: number, message }));
 			});
 		}

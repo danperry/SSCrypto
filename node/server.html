@@ -58,7 +58,7 @@
 
       <div class="card peers">
         <h3>Connected peers</h3>
-        <p>The nodes this server is in touch with right now: browser nodes and other servers that checked in during the last two minutes, and the servers it shares updates with. A server's address is the one it gives.</p>
+        <p>The nodes this server is in touch with right now: browser nodes and other servers that checked in during the last minute, and the servers it shares updates with. Every node pings its servers and links every 60 seconds and drops any that don't answer. A server's address is the one it gives.</p>
         <table>
           <thead><tr><th>Type</th><th>Node</th></tr></thead>
           <tbody id="peerList"><tr><td colspan="2">Loading…</td></tr></tbody>
@@ -352,6 +352,7 @@ try {
         const type = document.createElement("td");
         const who = document.createElement("td");
         type.textContent = peer.type === "server" ? "Server" : "Browser node";
+        if (peer.lost) type.textContent += " (not answering)";
         if (peer.address) {
           const link = document.createElement("a");
           link.href = peer.address;

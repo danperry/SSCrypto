@@ -107,7 +107,28 @@ export default {
 			{ id: browser.publicKey, type: "browser", address: undefined },
 			{ id: other.publicKey, type: "server", address: "https://other.example" },
 			{ id: sneaky.publicKey, type: "server", address: undefined },
-			{ type: "server", address: "https://up.example" }
+			{ id: undefined, type: "server", address: "https://up.example", lost: undefined }
 		]);
+	},
+
+	"ping: a linked peer that doesn't answer is dropped; a server is marked lost until it answers": async ({ PeerNode, createKeys }) => {
+		const server = new PeerNode({ tree: null, keys: await createKeys(), isServer: true });
+		assert.deepEqual(await server.handle({ type: "ping" }), { type: "pong", id: server.id });
+		let up = true;
+		const serverLink = { url: "https://up.example/api", ask: async message => up ? server.handle(message) : Promise.reject(new Error("down")) };
+		const node = new PeerNode({ tree: null, keys: await createKeys(), servers: [serverLink] });
+		node.links.gone = { id: "gone", ask: async () => ({ type: "error", message: "No answer" }) };
+		node.ping();
+		await new Promise(resolve => setTimeout(resolve, 50));
+		assert.equal(node.links.gone, undefined);
+		assert.deepEqual(node.peerList(), [{ id: server.id, type: "server", address: "https://up.example", lost: false }]);
+		up = false;
+		node.ping();
+		await new Promise(resolve => setTimeout(resolve, 50));
+		assert.equal(node.peerList()[0].lost, true);
+		up = true;
+		node.ping();
+		await new Promise(resolve => setTimeout(resolve, 50));
+		assert.equal(node.peerList()[0].lost, false);
 	}
 };
