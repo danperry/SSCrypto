@@ -1,13 +1,22 @@
 // PeerNode: one node of the Tree of Life network. The same code runs in the browser
 // and in the server (node/server.js); the server just puts it behind HTTP.
 //
-// A node answers messages with node.handle(message):
+// A node answers messages with node.handle(message, from):
 //   get, put   read or update the tree (see Protocol)
-//   hello      a signed "I'm here"; the answer lists the other peers this node knows
+//   hello      a signed "I'm here" ({ server: true } from a server); the answer lists
+//              the other peers this node knows that can take WebRTC links
 //   peers      the peers this node knows
 //   signal     a signed WebRTC message for another peer: used if it's for us, passed on
 //              over an open link to that peer, or kept until that peer asks for its inbox
-//   inbox      a signed request for the signals waiting for you
+//   inbox      a signed request for the messages waiting for you (signals and updates)
+//
+// Updates spread: when a node accepts a put, it sends it on to every peer it knows (its
+// links, its servers, and the peers that poll it), except the one it came from. A node
+// that already has it refuses it as "not newer" and doesn't send it on, so it stops.
+// A node given an integrator (an entity with its private key) also takes in each
+// accepted branch directly below a branch that entity owns: it signs the branch's
+// "integrated" stamp (see Tree) and sends the stamped branch to everyone, the sender too.
+// shouldIntegrate(path, branch) decides which ones; owners will set their own conditions.
 //
 // Each node makes its own key pair, and its id is its public key. A signed message
 // has { from, time, signature }: the signature covers the rest of the message, and
@@ -18,10 +27,11 @@
 // that are already linked, so peers can introduce each other.
 const Crypto = await Network.loadResource("Crypto", 1);
 const Protocol = await Network.loadResource("Protocol", 1);
+const Tree = await Network.loadResource("Tree", 1);
 
 const maxAge = 60 * 1000;        // signed messages are good for a minute
 const peerLife = 2 * 60 * 1000;  // a peer that hasn't said hello for 2 minutes is forgotten
-const maxWaiting = 50;           // signals kept for one peer
+const maxWaiting = 50;           // messages kept for one peer
 const iceServers = [{ urls: "stun:stun.l.google.com:19302" }];
 
 export function createKeys() {
@@ -60,25 +70,28 @@ export function httpLink(url) {
 export class PeerNode {
 	// tree: the copy of the Tree of Life this node serves (or null).
 	// keys: from createKeys(). servers: links to servers (from httpLink).
+	// isServer: true for a server (it says so in its hellos, so browsers don't try WebRTC).
+	// integrator, shouldIntegrate(path, branch): see the top of this file.
 	// onChange(tree) runs after a put changed the tree; onUpdate() after the peers or links changed.
-	constructor({ tree = null, keys, servers = [], onChange, onUpdate }) {
-		Object.assign(this, { tree, keys, servers, onChange, onUpdate });
+	constructor({ tree = null, keys, servers = [], isServer = false, integrator = null, shouldIntegrate = () => true, onChange, onUpdate }) {
+		Object.assign(this, { tree, keys, servers, isServer, integrator, shouldIntegrate, onChange, onUpdate });
 		this.id = keys.publicKey;
-		this.peers = {};        // id -> when it last said hello
-		this.waiting = {};      // id -> signals waiting for that peer
+		this.peers = {};        // id -> { time it last said hello, server }
+		this.waiting = {};      // id -> messages waiting for that peer
 		this.links = {};        // id -> open data channel link (has ask(message))
 		this.connections = {};  // id -> RTCPeerConnection
 		this.seen = new Set();  // signatures of signals already handled
 		this.heard = [];        // the peers the last tick() heard about
 	}
 
-	async handle(message) {
+	// from: the link the message came from, if any (so an update isn't sent back to it).
+	async handle(message, from) {
 		try {
 			const type = message?.type;
 			if (type === "get" || type === "put") {
 				if (!this.tree) throw new Error("This node doesn't hold a tree");
 				const reply = await Protocol.handle(this.tree, message);
-				if (type === "put" && reply.type === "ok") await this.onChange?.(this.tree);
+				if (type === "put" && reply.type === "ok") await this.accepted(message.path, from);
 				return reply;
 			}
 			if (type === "peers") return { type: "peers", peers: this.knownPeers() };
@@ -86,7 +99,7 @@ export class PeerNode {
 			if (!await verify(message)) throw new Error("Bad signature");
 
 			if (type === "hello") {
-				this.peers[message.from] = Date.now();
+				this.peers[message.from] = { time: Date.now(), server: message.server === true };
 				return { type: "peers", peers: this.knownPeers().filter(id => id !== message.from) };
 			}
 			if (type === "inbox") {
@@ -100,15 +113,45 @@ export class PeerNode {
 		}
 	}
 
-	// Peers that said hello lately, and peers we have a link to.
+	// Peers that said hello lately (servers left out: they can't take WebRTC links), and
+	// peers we have a link to.
 	knownPeers() {
-		for (const [id, time] of Object.entries(this.peers)) {
+		for (const [id, { time }] of Object.entries(this.peers)) {
 			if (Date.now() - time > peerLife) {
 				delete this.peers[id];
 				delete this.waiting[id];
 			}
 		}
-		return [...new Set([...Object.keys(this.peers), ...Object.keys(this.links)])].filter(id => id !== this.id);
+		const browsers = Object.keys(this.peers).filter(id => !this.peers[id].server);
+		return [...new Set([...browsers, ...Object.keys(this.links)])].filter(id => id !== this.id);
+	}
+
+	// After a put changed our tree: save, take it in if we're its integrator, and send it on.
+	async accepted(path, from) {
+		await this.onChange?.(this.tree);
+		const branch = () => ({ type: "put", path, branch: Tree.get(this.tree, path) });
+		this.broadcast(branch(), from);
+		const parent = path.length ? Tree.parentOwner(this.tree, path) : null;
+		const mine = this.integrator && parent && parent.id === this.integrator.id && parent.publicKey === this.integrator.publicKey;
+		if (mine && await this.shouldIntegrate(path, Tree.get(this.tree, path))) {
+			await Tree.integrate(this.tree, path, this.integrator);
+			await this.onChange?.(this.tree);
+			this.broadcast(branch()); // to everyone, the sender too
+		}
+	}
+
+	// Sends an update to every peer we know except `except`: over links, to our servers,
+	// and into the inbox of each peer that polls us (and has no link).
+	broadcast(message, except) {
+		const send = link => link !== except && link.ask(message).catch?.(() => {});
+		Object.values(this.links).forEach(send);
+		this.servers.forEach(send);
+		this.knownPeers();
+		for (const id of Object.keys(this.peers)) {
+			if (this.links[id] || except?.id === id) continue;
+			const list = this.waiting[id] = this.waiting[id] || [];
+			if (list.length < maxWaiting) list.push(message);
+		}
 	}
 
 	// A signal: use it if it's for us, pass it on if we're linked to its peer, or keep it for them.
@@ -128,17 +171,15 @@ export class PeerNode {
 		return { type: "ok" };
 	}
 
-	// --- Browser only from here on: WebRTC links between peers. ---
-
-	// Says hello to the servers, picks up waiting signals, asks linked peers who they
-	// know, and links to every peer it hears about. Call it every few seconds.
+	// Says hello to the servers, picks up waiting messages, asks linked peers who they
+	// know, and (in a browser) links to every peer it hears about. Call it every few seconds.
 	async tick() {
 		const heard = [];
 		for (const server of this.servers) {
 			try {
-				heard.push(...((await server.ask(await sign({ type: "hello" }, this.keys))).peers || []));
+				heard.push(...((await server.ask(await sign({ type: "hello", server: this.isServer }, this.keys))).peers || []));
 				const inbox = await server.ask(await sign({ type: "inbox" }, this.keys));
-				for (const signal of inbox.signals || []) await this.handle(signal);
+				for (const message of inbox.signals || []) await this.handle(message, server);
 			} catch (error) {}
 		}
 		for (const link of Object.values(this.links)) {
@@ -147,10 +188,12 @@ export class PeerNode {
 		this.heard = [...new Set(heard)].filter(id => id !== this.id);
 		// Only the peer with the smaller id starts a link, so two peers don't both start one.
 		for (const id of this.heard) {
-			if (id < this.id && !this.connections[id]) this.connect(id);
+			if (id < this.id && !this.connections[id] && typeof RTCPeerConnection !== "undefined") this.connect(id);
 		}
 		this.onUpdate?.();
 	}
+
+	// --- Browser only from here on: WebRTC links between peers. ---
 
 	// Opens a WebRTC data channel to another peer.
 	async connect(to) {
@@ -172,7 +215,7 @@ export class PeerNode {
 
 	attach(to, channel) {
 		channel.onopen = async () => {
-			this.links[to] = channelLink(channel, this);
+			this.links[to] = channelLink(channel, this, to);
 			this.onUpdate?.();
 			await this.links[to].ask(await sign({ type: "hello" }, this.keys));
 		};
@@ -223,26 +266,29 @@ async function describe(connection) {
 }
 
 // Messages over a data channel: { ask: n, message } is answered with { answer: n, message }.
-function channelLink(channel, node) {
+// The link has the peer's id, so updates from it aren't sent back to it.
+function channelLink(channel, node, id) {
 	let count = 0;
 	const pending = {};
+	const link = {
+		id,
+		ask(message) {
+			return new Promise(resolve => {
+				const number = ++count;
+				pending[number] = resolve;
+				setTimeout(() => pending[number] && resolve({ type: "error", message: "No answer" }), 10000);
+				channel.send(JSON.stringify({ ask: number, message }));
+			});
+		}
+	};
 	channel.onmessage = async event => {
 		const { ask, answer, message } = JSON.parse(event.data);
 		if (answer !== undefined) {
 			pending[answer]?.(message);
 			delete pending[answer];
 		} else {
-			channel.send(JSON.stringify({ answer: ask, message: await node.handle(message) }));
+			channel.send(JSON.stringify({ answer: ask, message: await node.handle(message, link) }));
 		}
 	};
-	return {
-		ask(message) {
-			return new Promise(resolve => {
-				const id = ++count;
-				pending[id] = resolve;
-				setTimeout(() => pending[id] && resolve({ type: "error", message: "No answer" }), 10000);
-				channel.send(JSON.stringify({ ask: id, message }));
-			});
-		}
-	};
+	return link;
 }

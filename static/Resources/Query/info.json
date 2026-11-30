@@ -6,7 +6,7 @@
       "added": {
         "parse(text)": "Query text to a list of steps { key, deep }.",
         "find(tree, text)": "Every path in the tree that matches.",
-        "run(tree, { select, omit })": "A copy of the tree with only what select matches, minus what the omit queries match. Left-out parts become { \"#\": hash } so the result still verifies; owned branches always keep owner, entities, seq and signature. Async."
+        "run(tree, { select, omit })": "A copy of the tree with only what select matches, minus what the omit queries match. Left-out parts become { \"#\": hash } so the result still verifies; owned branches always keep owner, entities, seq, signature and integrated. Async."
       }
     }
   }

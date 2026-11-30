@@ -3,7 +3,12 @@
 //
 // Workers don't keep anything in memory between requests, so the node lives in one
 // Durable Object, which every request goes to. It keeps the peers and their waiting
-// signals in memory, like the Node server, and saves the tree in its own storage.
+// messages in memory, like the Node server, and saves the tree in its own storage.
+//
+// For now it's the test integrator for the root: with the ROOT_KEY secret (the saved
+// defaultPlatformOwner User, keys/defaultPlatformOwner.json), it signs the "integrated"
+// stamp on every update it accepts to a branch just below the root, and sends the
+// stamped branch back out to every node that polls it.
 //
 // To build and deploy it, see cloudflare/README.md.
 import { DurableObject } from 'cloudflare:workers';
@@ -38,11 +43,15 @@ export class TreeNode extends DurableObject {
     ctx.blockConcurrencyWhile(async () => {
       const { PeerNode, createKeys } = await Network.loadResource('PeerNode', 1);
       const Tree = await Network.loadResource('Tree', 1);
+      const Protocol = await Network.loadResource('Protocol', 1);
       const CoreEntity = await Network.loadResource('CoreEntity', 1);
-      let tree = JSON.parse(files['/tree.json']);
+      const { User } = await Network.loadResource('Entity', 1);
+      // The built-in tree, with whatever is newer in the saved copy brought in.
+      const tree = JSON.parse(files['/tree.json']);
       const saved = await ctx.storage.get('tree');
-      if (saved && saved.seq >= tree.seq && await Tree.verify(saved, CoreEntity)) tree = saved;
-      this.node = new PeerNode({ tree, keys: await createKeys(), onChange: tree => ctx.storage.put('tree', tree) });
+      if (saved && await Tree.verify(saved, CoreEntity)) await Protocol.merge(tree, saved);
+      const integrator = await rootOwner(env.ROOT_KEY, CoreEntity, User);
+      this.node = new PeerNode({ tree, keys: await createKeys(), isServer: true, integrator, onChange: tree => ctx.storage.put('tree', tree) });
     });
   }
 
@@ -78,6 +87,14 @@ export class TreeNode extends DurableObject {
     if (url.endsWith('.png')) return send(Uint8Array.from(atob(files[url]), letter => letter.charCodeAt(0)), 200, type);
     return send(url === '/tree.json' ? JSON.stringify(this.node.tree) : files[url], 200, type);
   }
+}
+
+// The root's owner, from the ROOT_KEY secret, if it's there and is really the CoreEntity's key.
+async function rootOwner(secret, CoreEntity, User) {
+  if (!secret) return null;
+  const saved = JSON.parse(secret);
+  const owner = new User({ id: CoreEntity.id, type: 'User', name: CoreEntity.name, scheme: 'Ed25519', publicKey: CoreEntity.publicKey, privateKey: saved.privateKey || saved });
+  return await owner.verify('check', await owner.sign('check')) ? owner : null;
 }
 
 // Every request goes to the one node.

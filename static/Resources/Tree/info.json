@@ -1,6 +1,6 @@
 {
   "current": 1,
-  "description": "The Tree of Life: a signed JSON tree. Reserved property names: owner, seq, signature, and { \"#\": hash } for a left-out part. An owner signs its branch down to the next owner. path is a list of keys.",
+  "description": "The Tree of Life: a signed JSON tree. Reserved property names: owner, seq, signature, integrated (the parent owner's stamp on a delegated branch), and { \"#\": hash } for a left-out part. An owner signs its branch down to the next owner. path is a list of keys.",
   "versions": {
     "1": {
       "added": {
@@ -16,9 +16,13 @@
         "isStub(value)": "True for { \"#\": hash }.",
         "entityLists(tree, path)": "The entities lists a node at path can use for its owner id, nearest last.",
         "findEntity(tree, path, id)": "The record a node at path would get for owner id, or null.",
-        "addEntity(tree, path, newEntity, entity)": "Adds newEntity to the entities list of the owned branch at path. Only its owner may. Async."
+        "addEntity(tree, path, newEntity, entity)": "Adds newEntity to the entities list of the owned branch at path. Only its owner may. Async.",
+        "integrate(tree, path, entity)": "The owner of the branch above path takes in the delegated branch at path as it is now: sets its \"integrated\" stamp { seq, hash, signature }. Only that owner may. Async.",
+        "integratedOk(node, parentRecord)": "True if node's \"integrated\" stamp is signed by parentRecord and node is that version (same seq and content) or a newer one. Async.",
+        "fitsStamp(node, stamp)": "True if node is the version the stamp names or a newer one (doesn't check the stamp's signature). Async.",
+        "parentOwner(tree, path)": "The record of the owner of the nearest owned branch above path, or null."
       },
-      "notes": "owner is an id, looked up in the entities lists of the owned branches above (nearest first, up to the root). The root's owner is looked up in the root's own list, and verify checks it matches core. Trees with whole records in owner still work."
+      "notes": "owner is an id, looked up in the entities lists of the owned branches above (nearest first, up to the root). The root's owner is looked up in the root's own list, and verify checks it matches core. Trees with whole records in owner still work. A delegated branch is valid if its own signature checks out and, if it has an integrated stamp, it is that version or newer (pending); verify checks the stamps too."
     }
   }
 }
