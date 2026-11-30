@@ -17,6 +17,7 @@
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="rv-mark" viewBox="0 0 400 400"><circle cx="200" cy="200" r="200" style="fill: var(--accent)"/><g transform="translate(200 200) scale(0.86) translate(-230 -185)" fill="none" stroke-linecap="round" stroke-linejoin="round" style="stroke: var(--accent-ink)"><path stroke-width="12" d="M94 300 C97 230 102 150 110 86 C116 68 150 64 172 76 C200 91 204 140 180 166 C164 182 136 186 101 178 M155 180 C176 210 190 290 228 296 C256 301 272 290 284 270 L340 177 C348 164 358 158 366 167"/><path stroke-width="6" d="M229 291 V272 M253 291 V272 M222 275 L241 255 L260 275 M241 291 V281"/><path stroke-width="6" d="M330 184 V113 M324 123 L330 113 L336 123 M321 139 L330 127 L339 139 M318 155 L330 141 L342 155"/></g></symbol>
+  <symbol id="tree-icon" viewBox="0 0 24 24"><g fill="none" stroke="#2f5a43" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="6.5"/><path d="M12 22v-11M12 12.5l-2.5-2.5M12 14l2.5-2.5M8.5 22h7"/></g></symbol>
   <symbol id="fir" viewBox="0 0 40 100"><path d="M20.0,4.0L23.8,18.9L22.1,12.9L25.3,30.9L22.9,25.0L26.8,43.0L23.8,37.1L28.4,55.1L24.6,49.1L29.9,67.2L25.4,61.2L31.4,79.3L26.3,73.3L32.9,91.4L22.1,90.5L21.3,98.0L18.7,98.0L17.9,90.5L7.1,91.4L13.7,73.3L8.6,79.3L14.6,61.2L10.1,67.2L15.4,49.1L11.6,55.1L16.2,37.1L13.2,43.0L17.1,25.0L14.7,30.9L17.9,12.9L16.2,18.9Z"/></symbol>
 </svg>
 
@@ -34,7 +35,7 @@
 <main>
   <div class="hero">
     <div class="wrap intro">
-      <svg class="hero-logo" aria-hidden="true"><use href="#rv-mark"/></svg>
+      <div class="hero-logo tree-tile" aria-hidden="true"><svg><use href="#tree-icon"/></svg></div>
       <h1>Tree of Life</h1>
       <p>This is a Tree of Life node. It keeps a copy of the tree, answers questions about it, and helps other nodes find each other. Every branch is signed, so you can check everything it sends you.</p>
       <div class="actions"><a class="btn" href="node.html" target="_blank">Launch a browser node</a><a class="btn" href="#run">Run your own server</a></div>
@@ -157,13 +158,14 @@ try {
 
   // The launch point: a QR code for this server's browser node page, in the theme's
   // dark green, with the Ridge Valley logo in the middle on a white ring.
-  const launch = new URL("node.html", location.href).href;
-  const logo = `<circle cx="200" cy="200" r="200" fill="#ffffff"/><circle cx="200" cy="200" r="172" fill="#1d3a2c"/>
-    <g transform="translate(200 200) scale(0.74) translate(-230 -185)" fill="none" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round">
-    <path stroke-width="20" d="M94 300 C97 230 102 150 110 86 C116 68 150 64 172 76 C200 91 204 140 180 166 C164 182 136 186 101 178 M155 180 C176 210 190 290 228 296 C256 301 272 290 284 270 L340 177 C348 164 358 158 366 167"/>
-    <path stroke-width="11" d="M229 291 V272 M253 291 V272 M222 275 L241 255 L260 275 M241 291 V281"/>
-    <path stroke-width="11" d="M330 184 V113 M324 123 L330 113 L336 123 M321 139 L330 127 L339 139 M318 155 L330 141 L342 155"/></g>`;
-  const picture = QRCode.svg(launch, { color: "#1d3a2c", logo, caption: "Scan to join the Tree of Life" });
+  // The launch address, as short as it gets: /N opens the browser node, and in capitals
+  // the QR code packs it more tightly ("HTTP://" and the host don't mind capitals).
+  const launch = (location.origin + "/N").toUpperCase();
+  // The Tree of Life tree in the middle, on a white circle, in the code's dark green.
+  const logo = `<circle cx="200" cy="200" r="200" fill="#ffffff"/>
+    <g transform="translate(200 200) scale(12.5) translate(-12 -12.25)" fill="none" stroke="#1d3a2c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="9" r="6.5"/><path d="M12 22v-11M12 12.5l-2.5-2.5M12 14l2.5-2.5M8.5 22h7"/></g>`;
+  const picture = QRCode.svg(launch, { color: "#1d3a2c", logo, level: "Q", caption: "Scan to join the Tree of Life" });
   document.getElementById("qr").innerHTML = picture;
   const svgFile = URL.createObjectURL(new Blob([picture], { type: "image/svg+xml" }));
   document.getElementById("saveSvg").href = svgFile;

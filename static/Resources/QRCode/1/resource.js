@@ -1,20 +1,31 @@
 // QRCode: turns text (like a link) into a QR code, with no outside libraries.
 //
-//   matrix(text)        rows of true (dark) and false (light), 21 to 57 squares a side
-//   svg(text, options)  an SVG picture: round dots, round corner eyes, a logo in the middle
+//   matrix(text, { level, mask })  rows of true (dark) and false (light), 21 to 57 squares a side
+//   svg(text, options)             an SVG picture: round dots, round corner eyes, a logo in the middle
 //
-// It uses the highest error correction (level H): a QR code still scans with up to 30%
-// of it missing, which is what lets a logo cover the middle. It makes versions 1 to 10
-// (up to 119 bytes of text), which is plenty for a link.
+// Error correction is what lets a logo cover the middle: level "H" still scans with up
+// to 30% of the code missing, level "Q" with up to 25% (and makes a smaller code).
+// It makes the smallest code that fits, from version 1 (21 x 21) to 10 (57 x 57).
 //
-// The steps follow the QR code standard (ISO/IEC 18004): turn the text into bytes, add
+// Text made only of 0-9, A-Z, space and $%*+-./: is packed more tightly (11 bits for
+// every 2 characters instead of 16), so writing a link in capitals makes a smaller
+// code. Web addresses don't mind capitals in the "HTTP://" and the host name.
+//
+// The steps follow the QR code standard (ISO/IEC 18004): turn the text into bits, add
 // Reed-Solomon error correction, lay the bits out in the grid around the fixed patterns,
 // and pick the mask (one of 8 checkerboard-like patterns) that reads most easily.
 
-// Level H, for each version: [error correction bytes per block, [blocks, data bytes per block], ...].
-const blocks = [null,
-	[17, [1, 9]], [28, [1, 16]], [22, [2, 13]], [16, [4, 9]], [22, [2, 11], [2, 12]],
-	[28, [4, 15]], [26, [4, 13], [1, 14]], [26, [4, 14], [2, 15]], [24, [4, 12], [4, 13]], [28, [6, 15], [2, 16]]];
+// For each level and version: [error correction bytes per block, [blocks, data bytes per block], ...].
+// format is the level's 2 bits in the format info.
+const levels = {
+	Q: { format: 0b11, blocks: [null,
+		[13, [1, 13]], [22, [1, 22]], [18, [2, 17]], [26, [2, 24]], [18, [2, 15], [2, 16]],
+		[24, [4, 19]], [18, [2, 14], [4, 15]], [22, [4, 18], [2, 19]], [20, [4, 16], [4, 17]], [24, [6, 19], [2, 20]]] },
+	H: { format: 0b10, blocks: [null,
+		[17, [1, 9]], [28, [1, 16]], [22, [2, 13]], [16, [4, 9]], [22, [2, 11], [2, 12]],
+		[28, [4, 15]], [26, [4, 13], [1, 14]], [26, [4, 14], [2, 15]], [24, [4, 12], [4, 13]], [28, [6, 15], [2, 16]]] }
+};
+const alphanumeric = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
 // Where the small alignment squares go, for each version.
 const alignment = [null, [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]];
 const masks = [
@@ -59,20 +70,37 @@ function errorCorrection(data, count) {
 	return rest;
 }
 
-function dataBytes(version) {
+function dataBytes(blocks, version) {
 	return blocks[version].slice(1).reduce((sum, [count, size]) => sum + count * size, 0);
 }
 
-// The text as bytes, padded, split into blocks with their error correction, and interleaved.
-function codewords(bytes, version) {
-	const [ecCount, ...groups] = blocks[version];
-	const total = dataBytes(version);
+// The text as bits: a mode, the length, then the characters.
+function textBits(text, version) {
 	const bits = [];
 	const put = (value, length) => { for (let i = length - 1; i >= 0; i--) bits.push((value >> i) & 1); };
-	put(0b0100, 4); // byte mode
-	put(bytes.length, version < 10 ? 8 : 16);
-	for (const byte of bytes) put(byte, 8);
-	put(0, Math.min(4, total * 8 - bits.length));
+	if ([...text].every(letter => alphanumeric.includes(letter))) {
+		put(0b0010, 4); // alphanumeric mode: pairs of characters in 11 bits
+		put(text.length, version < 10 ? 9 : 11);
+		for (let i = 0; i < text.length; i += 2) {
+			const first = alphanumeric.indexOf(text[i]);
+			if (i + 1 < text.length) put(first * 45 + alphanumeric.indexOf(text[i + 1]), 11);
+			else put(first, 6);
+		}
+	} else {
+		const bytes = new TextEncoder().encode(text);
+		put(0b0100, 4); // byte mode
+		put(bytes.length, version < 10 ? 8 : 16);
+		for (const byte of bytes) put(byte, 8);
+	}
+	return bits;
+}
+
+// The text's bits, padded, split into blocks with their error correction, and interleaved.
+function codewords(text, version, blocks) {
+	const [ecCount, ...groups] = blocks[version];
+	const total = dataBytes(blocks, version);
+	const bits = textBits(text, version);
+	bits.push(...new Array(Math.min(4, total * 8 - bits.length)).fill(0));
 	while (bits.length % 8) bits.push(0);
 	const data = [];
 	for (let i = 0; i < bits.length; i += 8) data.push(parseInt(bits.slice(i, i + 8).join(""), 2));
@@ -92,20 +120,19 @@ function codewords(bytes, version) {
 	return result;
 }
 
-// mask is 0 to 7, or left out to pick the best one.
-export function matrix(text, mask) {
-	const bytes = new TextEncoder().encode(text);
+// level is "H" (the default) or "Q". mask is 0 to 7, or left out to pick the most readable one.
+export function matrix(text, { level = "H", mask } = {}) {
+	const { blocks, format } = levels[level];
 	let version = 1;
-	while (version <= 10 && 4 + (version < 10 ? 8 : 16) + 8 * bytes.length > dataBytes(version) * 8) version++;
-	if (version > 10) throw new Error("Too long for a QR code here (at most 119 bytes)");
-	if (mask === undefined) {
-		const scored = masks.map((m, i) => build(bytes, version, i));
-		return scored.reduce((best, grid) => (penalty(grid) < penalty(best) ? grid : best));
-	}
-	return build(bytes, version, mask);
+	while (version <= 10 && textBits(text, version).length > dataBytes(blocks, version) * 8) version++;
+	if (version > 10) throw new Error("Too long for a QR code here");
+	const data = codewords(text, version, blocks);
+	if (mask !== undefined) return build(data, version, format, mask);
+	const grids = masks.map((m, i) => build(data, version, format, i));
+	return grids.reduce((best, grid) => (penalty(grid) < penalty(best) ? grid : best));
 }
 
-function build(bytes, version, mask) {
+function build(data, version, level, mask) {
 	const size = 17 + 4 * version;
 	const grid = Array.from({ length: size }, () => new Array(size).fill(false));
 	const fixed = Array.from({ length: size }, () => new Array(size).fill(false));
@@ -138,10 +165,10 @@ function build(bytes, version, mask) {
 		set(i, 6, i % 2 === 0);
 		set(6, i, i % 2 === 0);
 	}
-	// Format info: the error correction level (H) and the mask, with its own error correction.
-	let rest = (0b10 << 3) | mask;
+	// Format info: the error correction level and the mask, with its own error correction.
+	let rest = (level << 3) | mask;
 	for (let i = 0; i < 10; i++) rest = (rest << 1) ^ ((rest >> 9) * 0x537);
-	const format = (((0b10 << 3) | mask) << 10 | rest) ^ 0x5412;
+	const format = (((level << 3) | mask) << 10 | rest) ^ 0x5412;
 	const bit = (value, i) => ((value >> i) & 1) === 1;
 	for (let i = 0; i <= 5; i++) set(8, i, bit(format, i));
 	set(8, 7, bit(format, 6));
@@ -165,7 +192,7 @@ function build(bytes, version, mask) {
 	}
 
 	// The data, two columns at a time, zigzagging up and down from the bottom right.
-	const bits = codewords(bytes, version).flatMap(byte => [7, 6, 5, 4, 3, 2, 1, 0].map(i => bit(byte, i)));
+	const bits = data.flatMap(byte => [7, 6, 5, 4, 3, 2, 1, 0].map(i => bit(byte, i)));
 	let next = 0;
 	for (let right = size - 1; right >= 1; right -= 2) {
 		if (right === 6) right = 5; // skip the timing column
@@ -212,12 +239,12 @@ function penalty(grid) {
 // An SVG picture of the QR code: round dots and round eyes in color, on background,
 // with logo (SVG markup drawn in a 400 x 400 box) in the middle, and an optional
 // caption underneath. Each square of the grid is 10 units.
-export function svg(text, { color = "#000000", background = "#ffffff", logo = "", caption = "" } = {}) {
-	const grid = matrix(text);
+export function svg(text, { color = "#000000", background = "#ffffff", logo = "", caption = "", level = "H" } = {}) {
+	const grid = matrix(text, { level });
 	const size = grid.length;
 	const quiet = 4; // the empty border scanners need
 	const width = (size + 2 * quiet) * 10;
-	const height = width + (caption ? 60 : 0);
+	const height = width + (caption ? 50 : 0);
 	// The logo covers a circle in the middle, about a fifth of the width.
 	const logoSize = logo ? Math.round(size * 0.22) | 1 : 0;
 	const middle = (size - 1) / 2;
@@ -243,7 +270,9 @@ export function svg(text, { color = "#000000", background = "#ffffff", logo = ""
 		parts.push(`<svg x="${at}" y="${at}" width="${box}" height="${box}" viewBox="0 0 400 400">${logo}</svg>`);
 	}
 	if (caption) {
-		parts.push(`<text x="${width / 2}" y="${width + 16}" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-size="30" font-weight="700">${escape(caption)}</text>`);
+		// As big as fits: about 0.55 of the font size per letter, in 90% of the width.
+		const fontSize = Math.min(30, Math.floor(width * 0.9 / (caption.length * 0.55)));
+		parts.push(`<text x="${width / 2}" y="${width + 16}" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-size="${fontSize}" font-weight="700">${escape(caption)}</text>`);
 	}
 	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">` +
 		`<rect width="${width}" height="${height}" fill="${background}"/><g fill="${color}">${parts.join("")}</g></svg>`;

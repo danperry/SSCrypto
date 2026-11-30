@@ -10,7 +10,7 @@
 //   HOST=0.0.0.0 PORT=80 node node/server.js  open to the network
 //
 //   GET  /                         the server's page: a Tree of Life viewer and how to run a server
-//   GET  /node.html                a browser node whose first connection is to this server
+//   GET  /node.html (or /n, /N)    a browser node whose first connection is to this server
 //   GET  /tree-of-life-server.js   this server as one file, to download and run anywhere
 //   POST /api                      a message for the node, as JSON; the answer is JSON.
 //                                  See PeerNode: get, put, hello, peers, signal, inbox.
@@ -34,6 +34,7 @@ const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.png':
 const repo = {
   '/': 'node/server.html',
   '/node.html': 'node/node.html',
+  '/n': 'node/node.html', // the short address in the launch QR code (also /N)
   '/style.css': 'node/style.css',
   '/favicon.svg': 'node/favicon.svg',
   '/favicon-32.png': 'node/favicon-32.png',
@@ -79,7 +80,7 @@ async function main() {
   const node = new PeerNode({ tree, keys: await createKeys(), onChange: save });
 
   http.createServer(async (req, res) => {
-    const url = req.url.split('?')[0];
+    let url = req.url.split('?')[0];
     // Any page may talk to the API, so browser nodes can use any server.
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -104,6 +105,7 @@ async function main() {
       res.setHeader('Content-Disposition', 'attachment; filename="tree-of-life-server.js"');
       return res.end(`const builtIn = ${JSON.stringify(builtIn)};\n` + code);
     }
+    if (url === '/N') url = '/n';
     if (req.method !== 'GET' || files[url] === undefined) {
       res.statusCode = 404;
       return res.end('Not found');

@@ -24,11 +24,11 @@
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="rv-mark" viewBox="0 0 400 400"><circle cx="200" cy="200" r="200" style="fill: var(--accent)"/><g transform="translate(200 200) scale(0.86) translate(-230 -185)" fill="none" stroke-linecap="round" stroke-linejoin="round" style="stroke: var(--accent-ink)"><path stroke-width="12" d="M94 300 C97 230 102 150 110 86 C116 68 150 64 172 76 C200 91 204 140 180 166 C164 182 136 186 101 178 M155 180 C176 210 190 290 228 296 C256 301 272 290 284 270 L340 177 C348 164 358 158 366 167"/><path stroke-width="6" d="M229 291 V272 M253 291 V272 M222 275 L241 255 L260 275 M241 291 V281"/><path stroke-width="6" d="M330 184 V113 M324 123 L330 113 L336 123 M321 139 L330 127 L339 139 M318 155 L330 141 L342 155"/></g></symbol>
+  <symbol id="tree-icon" viewBox="0 0 24 24"><g fill="none" stroke="#2f5a43" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="6.5"/><path d="M12 22v-11M12 12.5l-2.5-2.5M12 14l2.5-2.5M8.5 22h7"/></g></symbol>
 </svg>
 <header class="top" style="position:static">
   <div class="wrap">
-    <a class="brand" href="./"><svg aria-hidden="true"><use href="#rv-mark"/></svg>Tree of Life</a>
+    <a class="brand" href="./"><span class="tree-tile" aria-hidden="true"><svg><use href="#tree-icon"/></svg></span>Tree of Life</a>
     <nav><a href="./">Back to the server</a></nav>
   </div>
 </header>
@@ -42,7 +42,7 @@
         <dl class="status">
           <dt>This node</dt><dd id="me">starting…</dd>
           <dt>First connection</dt><dd id="server"></dd>
-          <dt>Its tree</dt><dd id="tree">getting it…</dd>
+          <dt>Its tree</dt><dd id="treeStatus">getting it…</dd>
           <dt>Linked peers</dt><dd id="linked">0</dd>
         </dl>
       </div>
@@ -74,7 +74,7 @@ try {
   const reply = await server.ask({ type: "get", query: {} });
   if (reply.type !== "result") throw new Error(reply.message);
   const signed = await Tree.verify(reply.tree, CoreEntity);
-  document.getElementById("tree").textContent = `root seq ${reply.tree.seq}, ${signed ? "signed by the " + CoreEntity.name + " ✓" : "signature does NOT check out"}`;
+  document.getElementById("treeStatus").textContent = `root seq ${reply.tree.seq}, ${signed ? "signed by the " + CoreEntity.name + " ✓" : "signature does NOT check out"}`;
   log(`Got the tree from the server (root seq ${reply.tree.seq}); signature ${signed ? "checks out" : "does NOT check out"}.`);
 
   // This tab's node: the same PeerNode code the server runs.

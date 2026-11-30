@@ -17,9 +17,17 @@ export default {
 	"each mask gives the standard grid": async QRCode => {
 		for (const [text, hashes] of Object.entries(expected)) {
 			for (let mask = 0; mask < 8; mask++) {
-				assert.equal(await Crypto.hash(asText(QRCode.matrix(text, mask))), hashes[mask], `${text.slice(0, 20)}… mask ${mask}`);
+				assert.equal(await Crypto.hash(asText(QRCode.matrix(text, { mask }))), hashes[mask], `${text.slice(0, 20)}… mask ${mask}`);
 			}
 		}
+	},
+
+	"level Q and capital letters make smaller codes": async QRCode => {
+		// Checked against python-qrcode too.
+		assert.equal(await Crypto.hash(asText(QRCode.matrix("HTTP://203.0.113.45:8080/N", { level: "Q", mask: 2 }))), "ucCxqN7EVX0J74sigsvwiWWKA7en0VMD7DSPxIIr/ys=");
+		assert.equal(QRCode.matrix("HTTP://203.0.113.45:8080/N", { level: "Q" }).length, 25);
+		assert.equal(QRCode.matrix("HTTP://203.0.113.45:8080/N").length, 29);
+		assert.equal(QRCode.matrix("http://203.0.113.45:8080/n", { level: "Q" }).length, 29);
 	},
 
 	"picks the smallest size, and one of the 8 masks": async QRCode => {
@@ -28,6 +36,7 @@ export default {
 		assert.equal(grid.length, 37);
 		assert.ok(expected["https://treeoflife.ridgevalley.io/node.html"].includes(await Crypto.hash(asText(grid))));
 		assert.throws(() => QRCode.matrix("x".repeat(120)), /Too long/);
+		assert.equal(QRCode.matrix("x".repeat(120), { level: "Q" }).length, 53);
 	},
 
 	"svg draws round dots, the logo and the caption": QRCode => {

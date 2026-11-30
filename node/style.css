@@ -30,7 +30,12 @@ nav a:hover { opacity: 1; }
 
 .hero { position: relative; overflow: hidden; background: linear-gradient(var(--sky-top), var(--sky-bottom) 70%); padding: 120px 0 0; text-align: center; }
 .hero .intro { position: relative; z-index: 2; padding-bottom: 20px; }
-.hero-logo { display: block; width: 112px; height: 112px; margin: 0 auto 22px; filter: drop-shadow(0 6px 14px rgb(0 0 0 / .18)); }
+/* The Tree of Life tree (from the Tree of Life card on ridgevalley.io), on a white tile */
+.tree-tile { display: grid; place-items: center; background: #fff; border-radius: 26%; }
+.tree-tile svg { width: 58%; height: 58%; }
+.brand .tree-tile { width: 34px; height: 34px; flex: none; }
+.brand .tree-tile svg { width: 22px; height: 22px; }
+.hero-logo { width: 112px; height: 112px; margin: 0 auto 22px; filter: drop-shadow(0 6px 14px rgb(0 0 0 / .18)); }
 .hero h1 { font-size: clamp(40px, 8vw, 64px); line-height: 1.05; margin: 0 0 14px; letter-spacing: -.01em; }
 .hero p { color: var(--muted); max-width: 600px; margin: 0 auto; font-size: 20px; }
 .hero .place { margin-top: 14px; font-size: 14px; letter-spacing: .14em; text-transform: uppercase; color: var(--fir-2); font-weight: 600; }
