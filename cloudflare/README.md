@@ -29,7 +29,7 @@ server don't mention it; community nodes run `tree-of-life-server.js`.
 
 ## Deploy
 
-From GitHub: Actions, "Deploy the Workers node", Run workflow. It uses the repo's
+It deploys itself whenever a merge to master changes something it's built from (the resources, `tree.json`, the pages, `cloudflare/`, ...). To deploy by hand from GitHub: Actions, "Deploy the Workers node", Run workflow. It uses the repo's
 `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets; the token needs the
 "Workers Scripts: Edit" permission as well as Pages.
 

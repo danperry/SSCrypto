@@ -1,12 +1,35 @@
-# Deploys the Tree of Life node to Cloudflare Workers (cloudflare/). It only runs when
-# started by hand: Actions > "Deploy the Workers node" > Run workflow.
+# Deploys the Tree of Life node to Cloudflare Workers (cloudflare/). It runs when a
+# merge to master changes anything the Worker is built from, or by hand: Actions >
+# "Deploy the Workers node" > Run workflow.
 name: Deploy the Workers node
 
 on:
+  push:
+    branches: ["master"]
+    paths:
+      - "cloudflare/**"
+      - "static/Resources/**"
+      - "static/javascript/network.js"
+      - "tree.json"
+      - "coreEntity.json"
+      - "keys/defaultPlatformOwner.json"
+      - "index.html"
+      - "node/server.js"
+      - "node/server.html"
+      - "node/node.html"
+      - "node/style.css"
+      - "node/favicon.svg"
+      - "node/*.png"
+      - ".github/workflows/deploy-worker.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# One deploy at a time; a newer merge waits for the one running.
+concurrency:
+  group: "deploy-worker"
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -16,6 +39,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Test resources
+        run: node node/test.js
       - name: Check tree.json signatures
         run: node node/check-tree.js
       - name: Build
