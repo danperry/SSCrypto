@@ -1,4 +1,4 @@
-/* Shared by the server's pages. The look comes from ridgevalley.io: the same colors, fonts, cards and fir trees. */
+/* Shared by the server's pages: forest colors, fonts, cards and fir trees. */
 :root {
   --bg: #f3f0e8; --surface: #fbfaf6; --text: #1f2a24; --muted: #55625a; --line: #dcd7ca;
   --fir: #1d3a2c; --fir-2: #2f5a43; --moss: #6d8b4e;
@@ -30,7 +30,7 @@ nav a:hover { opacity: 1; }
 
 .hero { position: relative; overflow: hidden; background: linear-gradient(var(--sky-top), var(--sky-bottom) 70%); padding: 120px 0 0; text-align: center; }
 .hero .intro { position: relative; z-index: 2; padding-bottom: 20px; }
-/* The Tree of Life tree (from the Tree of Life card on ridgevalley.io), on a white tile */
+/* The Tree of Life tree icon, on a white tile */
 .tree-tile { display: grid; place-items: center; background: #fff; border-radius: 26%; }
 .tree-tile svg { width: 58%; height: 58%; }
 .brand .tree-tile { width: 34px; height: 34px; flex: none; }

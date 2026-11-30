@@ -8,7 +8,7 @@ const asText = grid => grid.map(row => row.map(dark => (dark ? 1 : 0)).join(""))
 
 const expected = {
 	// Version 5.
-	"https://treeoflife.ridgevalley.io/node.html": ["Hm5MNBa/0zw+O+RROCh15tvJ201WrXrWuZyM5y3mod4=", "V62Dw51rI480iUa+q6PMeFAebqF/F28IJu4NgWZpJQU=", "X8mQ6mOSGxIABKYwzlXPdJSJLepBxsd+WG6K33qym8s=", "B8x8Nd8FbfT48OQw9Mu+x5zJZcLQhZtP5ArHgVdSvJk=", "jF3HGtl22Eqitd+fDDcpmbtLclNE35V9078RL6SNyQ8=", "VvK2x8lu0hWLzLs4o3QMGFfke8WvjZeiwrJECdSrqw4=", "7eERGCYfW06NQktH2NzJRiXJ18MZuARpx057mClRapg=", "uxeiFUc7FwpbxSlOiexD42zBC36Bw3uLAZc4f/6cZm8="],
+	"https://tree-of-life.example.org/node.html": ["UxRJ2HNEpn2+jWwISgDg2Ayg34BzGRaBLxQwAENm0tA=", "k6ms4IkiouJ9t1Mb1n6J1ddY0Noq2GZ45knfYUKi8EQ=", "RorBzpeVwgeCuNBVJj/Zmf0wgOJY7LfD1XxB0P3Z0jY=", "f4i8MnwF8OjSjMmlCgypeuVm+j5SUXOK9cVw0MRTonI=", "15ItDT+NSDMA2VSmepY9DsNPrKxqjYTt+GGvGjsWioA=", "3x1sj9dehrm9TFPzAghqx0FB9jUeY7fxqy8KgHS7bAg=", "whOmjGJVue7MC2GCgI/J6rjCtmmTwliZSv/X5EczoMQ=", "cHyQcpfnFjW1buFBcj6uONMs6HuVZawbD9zbY2A/BNI="],
 	// Version 7, which also has version info.
 	["x".repeat(60)]: ["WqjxHpCoyxaEjT6fvyTPhJwDVLsvn8VwwR7bpTK9JWw=", "TMZN3pN4bW7fgT9pvSL39ONvUO7gwxOwJhjDxanAII0=", "SfLEtKioBAVvq9GwdMiPLSCbkxc+K451oYHpCwkvxyE=", "4fGgzYP3p08RYrnW4BTZrRzs6b1rnVHBsglZhQyXtKw=", "diSv+zWv8V4E/wO44IJAGpaYFKmb5K+KRXtp1V0CEbs=", "6FOCvbEfmgqqTbvmPNLxWOKRn4tGpCrlQDT5UiHN2ng=", "A7IUn6ihbi0CzOeU0WBJgU9s2WPrHQv2josoW9iq9qw=", "gB9x07oMlq/S/xCwPJfL/JegxmTaG/LjUVJBvu7oX2g="]
 };
@@ -32,9 +32,9 @@ export default {
 
 	"picks the smallest size, and one of the 8 masks": async QRCode => {
 		assert.equal(QRCode.matrix("hi").length, 21);
-		const grid = QRCode.matrix("https://treeoflife.ridgevalley.io/node.html");
+		const grid = QRCode.matrix("https://tree-of-life.example.org/node.html");
 		assert.equal(grid.length, 37);
-		assert.ok(expected["https://treeoflife.ridgevalley.io/node.html"].includes(await Crypto.hash(asText(grid))));
+		assert.ok(expected["https://tree-of-life.example.org/node.html"].includes(await Crypto.hash(asText(grid))));
 		assert.throws(() => QRCode.matrix("x".repeat(120)), /Too long/);
 		assert.equal(QRCode.matrix("x".repeat(120), { level: "Q" }).length, 53);
 	},
