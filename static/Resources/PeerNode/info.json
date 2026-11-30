@@ -1,0 +1,16 @@
+{
+  "current": 1,
+  "description": "One node of the Tree of Life network, the same code in the browser and the server: answers get/put for its tree, keeps track of peers, and passes on signed WebRTC signals so peers can link up and introduce each other.",
+  "versions": {
+    "1": {
+      "added": {
+        "createKeys()": "A new Ed25519 key pair for a node. Its public key is the node's id. Async.",
+        "sign(message, keys)": "A copy of message with from (the public key), time and signature. Async.",
+        "verify(message)": "True if message was signed by its from in the last minute. Async.",
+        "httpLink(url)": "A link to a server's /api: ask(message) posts the message and gives the answer. Async.",
+        "PeerNode": "Class. new PeerNode({ tree, keys, servers, onChange, onUpdate }). handle(message) answers get, put, hello, peers, signal and inbox messages. In the browser, tick() (every few seconds) says hello to the servers, picks up signals and links to the peers it hears about over WebRTC; links holds the open links by peer id."
+      },
+      "notes": "No TURN server: peers connect directly, with a public STUN server to find their addresses. Servers don't open WebRTC links themselves (Node has no WebRTC built in); they pass signals on and keep them until the peer asks for its inbox."
+    }
+  }
+}

@@ -7,6 +7,9 @@
 //
 // Each resource version only runs once; later loads get the same result.
 const loaded = {};
+// tree.json and coreEntity.json are two folders up from this file. The single-file
+// server (node/server.js) imports this file from text, so it says where "here" is.
+const here = globalThis.NetworkHome || import.meta.url;
 let tree;
 let core;
 
@@ -14,7 +17,7 @@ export default class Network {
 	// Loads a resource (a standard module) and returns its exports.
 	static async loadResource(id, version){
 		try {
-			tree = tree || fetch(new URL("../../tree.json", import.meta.url), { cache: "no-cache" }).then(response => response.json());
+			tree = tree || fetch(new URL("../../tree.json", here), { cache: "no-cache" }).then(response => response.json());
 			const resource = (await tree).resources?.platform?.[id];
 			if (!resource) throw new Error("not in the tree's resources.platform");
 			version = version || resource.current;
@@ -40,7 +43,7 @@ async function run(id, version, resource){
 // (The root's signature covers resources.platform too, but checking that needs the
 // Tree resource, so each version also carries its own signature.)
 async function signedByCore(text, signature){
-	core = core || fetch(new URL("../../coreEntity.json", import.meta.url), { cache: "no-cache" }).then(response => response.json());
+	core = core || fetch(new URL("../../coreEntity.json", here), { cache: "no-cache" }).then(response => response.json());
 	const { publicKey } = await core;
 	if (!signature) return false;
 	const key = await crypto.subtle.importKey("raw", fromBase64(publicKey), { name: "Ed25519" }, false, ["verify"]);

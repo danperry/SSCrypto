@@ -13,6 +13,10 @@ Where the work stands, and what's next. The rules for working in this repo are i
 
 - The page (baseApp) shows the Tree of Life at the top as collapsible branches. It asks for the tree with the resources' code left out, and each left-out part has a "load branch" link that sends a `get` for it. Below the tree: a description of each top-level section, then the demo of signing, queries and the protocol.
 
+- **Nodes and the server.** `PeerNode` (a resource, so it's signed in the ToL) is one node of the network, and the same code runs in the browser and in `node/server.js`. It answers `get`/`put` for its tree, signed `hello` (discovery), `peers`, signed `signal` (WebRTC set-up messages) and signed `inbox`. Browser nodes link to each other with WebRTC data channels (STUN only, no TURN), answer each other's `get`s, and pass signals on for peers they're linked to, so linked peers can introduce each other. `node/server.js` is the whole server in one file: run from the repo it reads its pages and `tree.json` from the repo, and every server hands out `/tree-of-life-server.js`, a copy of itself with all of those files (and its newest tree) built in, so people can run their own without the repo or GitHub. It serves `POST /api`, its page `/` (`node/server.html`, styled via `node/style.css`: a ToL viewer that fetches one level per click and checks each answer's signature, a link to launch a browser node, and how to run the single file on your own computer, a Linux server/Raspberry Pi, Fly.io or Railway), and `/node.html` (a browser node whose first connection is that server; `?server=` picks another). It never serves `keys/`. Accepted puts are saved to `tree-of-life-data.json` in the folder it runs from. `node/app.js` is still the local dev server for the app (with `PUT /tree.json`).
+- **Branding and the launch QR code.** Both server pages use the Tree of Life tree icon, on a white tile in the header, the hero and the browser node's header. Nothing on them names Ridge Valley or Dan, since the network is meant to be run by its community. `node/favicon.svg`, `favicon-32.png` and `apple-touch-icon.png` show the same tree, white on dark green; the single file keeps the PNGs as base64. The server page shows a QR code that opens a browser node, in the theme's dark green `#1d3a2c`, with round dots, round corner eyes and the tree in the middle. People can save it as PNG or SVG to print. To keep it small, it encodes the short address `HTTP://<host>/N`: capitals let QR use its compact alphanumeric mode, and the server answers `/n` and `/N` with the browser node. It uses error correction level Q, so an IP address with a port fits in version 2 (25 x 25). The `QRCode` resource makes it with no libraries (levels Q and H, versions 1 to 10, byte and alphanumeric modes). Its grids match python-qrcode on 112 test grids. ZXing, the engine behind many phone scanners, decodes the saved PNG at 120 px wide, rotated and blurred. OpenCV's stricter detector can't read round eyes. It hasn't been tried with a real phone yet.
+- Query results now always keep an owned branch's `owner`, `entities`, `seq` and `signature`, even when `omit` matches them, so one-level answers verify.
+
 ## Known gotcha
 
 - `TreeStore` only compares the **root** `seq`. An edit to a delegated branch (e.g. `games`) bumps that branch's `seq`, not the root's, so it doesn't count as newer. If `tree.json` only changed below the root, clear the browser's copy with `localStorage.removeItem("SSCrypto.tree")` as before.
@@ -20,11 +24,15 @@ Where the work stands, and what's next. The rules for working in this repo are i
 ## Next steps
 
 1. **A client way to make changes:** edit a branch, sign it, and send it as a `put`.
-2. **Then the server.** Decisions Dan still needs to make first:
-   - Is the server the main store everyone syncs with, or one peer among many?
-   - Transport and hosting: a single `POST /protocol` (JSON in, JSON out), maybe WebSocket for live updates; HTTPS and CORS if it's hosted anywhere but locally.
+2. **Grow the network.** The server and browser nodes exist (see above). Still open:
+   - Deploy a server somewhere (Cloudflare Pages is static and can't run it).
+   - Servers talking to other servers (Node has no built-in WebRTC; HTTP between servers is the simple option), and servers syncing trees with each other.
+   - Browser nodes only hold the tree while their tab is open, and don't pass `put`s on yet.
+   - The hosting steps on the page (Fly.io, Railway, systemd) haven't been tried on real accounts.
+   - Scan the launch QR code with real phones (iPhone camera, Android camera/Google Lens); if one struggles, switch the corner eyes back to (rounded) squares in `QRCode.svg`.
    - Are all reads public, or do some branches need signed requests and read permissions?
    - How peers catch up: "changes since seq X", or comparing `{"#": hash}` stubs.
+   - Signals are signed but not encrypted, so a server can read the connection details passing through it.
 3. **Before going public:** make a new root key and keep it out of git (the current one is public in this repo, see [keys/README.md](keys/README.md)); reset every resource to version 1; keep private keys out of plain localStorage (non-extractable keys in IndexedDB, or encrypted with a passphrase); add size, query-cost and rate limits; add a protocol version to messages (`{ v: 1, type, ... }`); retire `PUT /tree.json`.
 
 ## Later

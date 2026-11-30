@@ -1,0 +1,105 @@
+/* Shared by the server's pages: forest colors, fonts, cards and fir trees. */
+:root {
+  --bg: #f3f0e8; --surface: #fbfaf6; --text: #1f2a24; --muted: #55625a; --line: #dcd7ca;
+  --fir: #1d3a2c; --fir-2: #2f5a43; --moss: #6d8b4e;
+  --sky-top: #c9d6d6; --sky-bottom: #eef0e8; --m1: #a9bcbf; --m2: #7f9a91; --m3: #4d7462; --snow: #f6f7f3;
+  --accent: #2f5a43; --accent-ink: #ffffff; --accent-soft: #e3eadf;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121a16; --surface: #19231e; --text: #e8ebe4; --muted: #a6b2a9; --line: #2a3830;
+    --fir: #0c1511; --fir-2: #8fbf9f; --moss: #9dbb7a;
+    --sky-top: #1b2a33; --sky-bottom: #3a4b4c; --m1: #2f4145; --m2: #24362f; --m3: #182820; --snow: #c9d2d0;
+    --accent: #8fbf9f; --accent-ink: #0f1d16; --accent-soft: #1d2b23;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 18px/1.6 "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif; }
+h1, h2, h3, .brand { font-family: Fraunces, Georgia, serif; }
+a { color: var(--accent); }
+.wrap { max-width: 920px; margin: 0 auto; padding: 0 20px; }
+code, pre { font-family: "Source Code Pro", ui-monospace, Menlo, monospace; font-size: 15px; }
+
+header.top { position: absolute; top: 0; left: 0; right: 0; z-index: 10; }
+header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; gap: 16px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; text-decoration: none; color: var(--text); }
+.brand svg { width: 34px; height: 34px; flex: none; }
+nav { display: flex; gap: 20px; }
+nav a { color: var(--text); opacity: .75; text-decoration: none; font-size: 16px; font-weight: 600; }
+nav a:hover { opacity: 1; }
+
+.hero { position: relative; overflow: hidden; background: linear-gradient(var(--sky-top), var(--sky-bottom) 70%); padding: 120px 0 0; text-align: center; }
+.hero .intro { position: relative; z-index: 2; padding-bottom: 20px; }
+/* The Tree of Life tree icon, on a white tile */
+.tree-tile { display: grid; place-items: center; background: #fff; border-radius: 26%; }
+.tree-tile svg { width: 58%; height: 58%; }
+.brand .tree-tile { width: 34px; height: 34px; flex: none; }
+.brand .tree-tile svg { width: 22px; height: 22px; }
+.hero-logo { width: 112px; height: 112px; margin: 0 auto 22px; filter: drop-shadow(0 6px 14px rgb(0 0 0 / .18)); }
+.hero h1 { font-size: clamp(40px, 8vw, 64px); line-height: 1.05; margin: 0 0 14px; letter-spacing: -.01em; }
+.hero p { color: var(--muted); max-width: 600px; margin: 0 auto; font-size: 20px; }
+.hero .place { margin-top: 14px; font-size: 14px; letter-spacing: .14em; text-transform: uppercase; color: var(--fir-2); font-weight: 600; }
+.ridges { display: block; width: 100%; height: clamp(140px, 22vw, 300px); margin-top: -30px; }
+.ridges .m1 { fill: var(--m1); } .ridges .snow { fill: var(--snow); } .ridges .m2 { fill: var(--m2); }
+.ridges .m3 { fill: var(--m3); } .ridges .m4 { fill: var(--fir); }
+
+section { padding: 56px 0; }
+section.forest { background: var(--fir); color: #e9efe8; }
+section.forest .lead, section.forest .card p { color: #b9c9bd; }
+section h2 { font-size: 32px; margin: 0 0 8px; }
+.lead { color: var(--muted); margin: 0 0 28px; max-width: 640px; }
+.divider { display: flex; justify-content: center; gap: 6px; padding: 8px 0 0; }
+.divider svg { width: 10px; height: 26px; fill: var(--moss); opacity: .8; }
+.divider svg:nth-child(2) { height: 34px; width: 13px; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; }
+.card { background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+section.forest .card { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.14); color: #f1f5ef; }
+.card h3 { margin: 0; font-size: 22px; }
+.card p { margin: 0; color: var(--muted); font-size: 16px; }
+.card .tag, .tag { font-size: 12px; font-weight: 600; color: var(--moss); text-transform: uppercase; letter-spacing: .1em; }
+section.forest .tag { color: #a9c98a; }
+section.forest pre { background: rgba(0,0,0,.25); color: #e9efe8; }
+section.forest a { color: #d6e4d8; }
+.card pre { white-space: pre-wrap; word-break: break-all; }
+pre { margin: 4px 0; padding: 12px 14px; border-radius: 10px; background: var(--accent-soft); overflow-x: auto; white-space: pre; }
+
+.btn { display: inline-block; padding: 11px 20px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); text-decoration: none; font-weight: 600; font-size: 16px; }
+.btn:hover { filter: brightness(1.08); }
+section.forest .btn { background: #e9efe3; color: var(--fir); }
+.hero .actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 22px; }
+
+/* The tree viewer */
+.viewer { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; overflow-x: auto; }
+.viewer ul { list-style: none; margin: 0; padding-left: 22px; border-left: 1px dashed var(--line); }
+.viewer > ul { padding-left: 0; border: 0; }
+.viewer li { margin: 2px 0; white-space: nowrap; }
+.viewer button { font: inherit; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font-weight: 600; }
+.viewer button::before { content: "▸ "; display: inline-block; width: 1.1em; }
+.viewer button[aria-expanded="true"]::before { content: "▾ "; }
+.viewer .key { font-weight: 600; }
+.viewer .value { font-family: "Source Code Pro", ui-monospace, monospace; font-size: 15px; color: var(--muted); }
+.viewer .note { font-size: 13px; color: var(--moss); margin-left: 8px; }
+.viewer .bad { color: #b4532a; }
+.viewer pre { white-space: pre; max-height: 360px; overflow: auto; }
+.viewer details summary { cursor: pointer; color: var(--muted); }
+
+
+footer { background: var(--fir); color: #b9c9bd; padding: 28px 0 40px; font-size: 15px; text-align: center; }
+footer a { color: #d6e4d8; }
+footer .tree-row { display: flex; justify-content: center; gap: 4px; margin-bottom: 10px; }
+footer .tree-row svg { width: 8px; height: 20px; fill: #3f6a52; }
+
+/* The launch section: text beside the QR code */
+.launch { display: grid; grid-template-columns: 1fr 300px; gap: 36px; align-items: start; }
+.qr { margin: 0; }
+.qr #qr { background: #fff; border-radius: 16px; padding: 10px; line-height: 0; }
+.qr svg { width: 100%; height: auto; }
+.qr figcaption { display: flex; gap: 10px; justify-content: center; margin-top: 14px; }
+@media (max-width: 760px) { .launch { grid-template-columns: 1fr; } .qr { max-width: 320px; } }
+
+@media (max-width: 560px) {
+  nav { gap: 14px; } nav a { font-size: 15px; } .brand { font-size: 18px; }
+  .hero { padding-top: 96px; } .hero p { font-size: 18px; }
+  section { padding: 44px 0; } section h2 { font-size: 28px; }
+}

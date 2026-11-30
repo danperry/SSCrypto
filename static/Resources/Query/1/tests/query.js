@@ -63,6 +63,13 @@ export default {
 		assert.equal(await Tree.verify(result, dan.record()), true);
 	},
 
+	"one level at a time keeps owned branches checkable": async Query => {
+		const result = await Query.run(tree, { select: "$.*", omit: ["$.*.*"] });
+		assert.equal(result.games.owner, "alice");
+		assert.ok(Tree.isStub(result.games.deep) && Tree.isStub(result.notes.hello));
+		assert.equal(await Tree.verify(result, dan.record()), true);
+	},
+
 	"run with no options returns the whole tree": async Query => {
 		assert.deepEqual(await Query.run(tree), tree);
 	}

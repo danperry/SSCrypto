@@ -1,0 +1,12 @@
+{
+  "current": 1,
+  "description": "Makes QR codes, with no outside libraries: error correction level Q or H (so a logo can cover the middle), versions 1 to 10. Text in 0-9, A-Z, space and $%*+-./: is packed more tightly.",
+  "versions": {
+    "1": {
+      "added": {
+        "matrix(text, { level, mask })": "The smallest QR code that fits, as rows of true (dark) and false (light). level is \"H\" (default) or \"Q\". mask (0 to 7) is optional; left out, the most readable one is picked.",
+        "svg(text, { color, background, logo, caption, level })": "An SVG picture of the QR code with round dots and round corner eyes in color, logo (SVG markup in a 400 x 400 box) in the middle, and an optional caption underneath."
+      }
+    }
+  }
+}

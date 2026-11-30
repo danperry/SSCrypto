@@ -73,9 +73,9 @@ export async function run(tree, { select = "$", omit = [] } = {}) {
 		if (!Tree.isObject(node)) return node;
 		const result = Array.isArray(node) ? [] : {};
 		for (const key of childKeys(node)) {
-			// Owned nodes above a selection keep what's needed to check their signatures,
-			// including their entities lists, which branches below look owners up in.
-			const needed = !inside && ["owner", "entities", "seq", "signature"].includes(key);
+			// Owned nodes keep what's needed to check their signatures (even when omit
+			// matches it), including their entities lists, which branches below look owners up in.
+			const needed = (!inside || node.owner) && ["owner", "entities", "seq", "signature"].includes(key);
 			result[key] = needed ? node[key] : await copy(node[key], [...path, key], inside);
 		}
 		return result;
