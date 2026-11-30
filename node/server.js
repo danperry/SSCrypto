@@ -14,7 +14,7 @@
 //   GET  /tree-of-life-server.js   this server as one file, to download and run anywhere
 //   POST /api                      a message for the node, as JSON; the answer is JSON.
 //                                  See PeerNode: get, put, hello, peers, signal, inbox.
-//   GET  /style.css, /tree.json, /coreEntity.json, /static/javascript/network.js, /index.html
+//   GET  /style.css, the icons, /tree.json, /coreEntity.json, /static/javascript/network.js, /index.html
 //                                  the files the pages need to load the resources (and the app)
 //
 // A put that the node accepts is saved to tree-of-life-data.json in the folder you run
@@ -26,14 +26,18 @@ const path = require('path');
 const host = process.env.HOST || '127.0.0.1';
 const port = process.env.PORT || 8080;
 const treeFile = process.env.TREE_FILE || path.join(process.cwd(), 'tree-of-life-data.json');
-const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json' };
+const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.js': 'text/javascript', '.json': 'application/json' };
 
 // The files the server serves, by URL path. In the single file they're built in
 // (the line above this code: const builtIn = {...}); otherwise they're read from the repo.
+// Images (.png) are kept as base64 text, so every file fits in that one line.
 const repo = {
   '/': 'node/server.html',
   '/node.html': 'node/node.html',
   '/style.css': 'node/style.css',
+  '/favicon.svg': 'node/favicon.svg',
+  '/favicon-32.png': 'node/favicon-32.png',
+  '/apple-touch-icon.png': 'node/apple-touch-icon.png',
   '/index.html': 'index.html',
   '/tree.json': 'tree.json',
   '/coreEntity.json': 'coreEntity.json',
@@ -41,7 +45,7 @@ const repo = {
 };
 const files = typeof builtIn !== 'undefined' ? builtIn : {};
 if (typeof builtIn === 'undefined') {
-  for (const [url, file] of Object.entries(repo)) files[url] = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+  for (const [url, file] of Object.entries(repo)) files[url] = fs.readFileSync(path.join(__dirname, '..', file), url.endsWith('.png') ? 'base64' : 'utf8');
 }
 // This code, without the built-in files, for /tree-of-life-server.js.
 const code = fs.readFileSync(__filename, 'utf8').replace(/^const builtIn = .*\n/, '');
@@ -105,6 +109,7 @@ async function main() {
       return res.end('Not found');
     }
     res.setHeader('Content-Type', types[path.extname(url)] || types['.html']);
+    if (url.endsWith('.png')) return res.end(Buffer.from(files[url], 'base64'));
     res.end(url === '/tree.json' ? JSON.stringify(node.tree) : files[url]);
   }).listen(port, host, () => console.log(`Tree of Life server (root seq ${tree.seq}) at http://${host}:${port}/`));
 }
