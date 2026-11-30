@@ -52,8 +52,20 @@
   <section id="tree">
     <div class="wrap">
       <h2>Explore the tree</h2>
-      <p class="lead">It starts with just the top of the tree. Open a branch and this page asks the node for that branch alone, one level at a time, and checks the answer against the root owner's signature.</p>
+      <p class="lead">It starts with just the top of the tree. Open a branch and this page asks the node for that branch alone, one level at a time, and checks the answer against the root owner's signature. Every 10 seconds it checks for changes on the server, and offers to update a branch or the whole tree.</p>
+      <p class="changed" id="changed" hidden>The tree has changed on this server. <button class="btn" id="updateAll">Update everything</button> or use "update" on a branch.</p>
       <div class="viewer" id="viewer">Loading the tree…</div>
+
+      <div class="card editor">
+        <h3>Edit the tree</h3>
+        <p>Load your key, pick a field (click one in the tree above, or type its path), and send the new value. The change is signed here in this page, then sent to this server, which checks it and passes it on to the rest of the network. Your key never leaves this page. You can only change branches your key owns.</p>
+        <label>Your key (a saved entity file with its private key) <input type="file" id="keyFile" accept=".json,application/json"></label>
+        <p class="tag" id="keyStatus">No key loaded</p>
+        <label>Field <input id="editPath" placeholder="notes.hello"></label>
+        <label>New value, as JSON <textarea id="editValue" rows="3" placeholder='"some text", 42, true or {"a": 1}'></textarea></label>
+        <div class="actions"><button class="btn" id="send">Sign and send</button> <button class="btn quiet" id="remove">Delete this field</button></div>
+        <p id="editResult" role="status"></p>
+      </div>
     </div>
   </section>
 
@@ -179,6 +191,7 @@ try {
   };
   image.src = svgFile;
   const server = httpLink(api);
+  const { Entity } = await Network.loadResource("Entity", 1);
 
   // The tree viewer: asks the server for one level of the tree at a time.
   // "$.games.*" picks every field of games, and leaving out "$.games.*.*" turns
@@ -188,61 +201,95 @@ try {
     const here = "$" + path.map(key => typeof key === "number" ? `[${key}]` : `['${key}']`).join("");
     const reply = await server.ask({ type: "get", query: { select: `${here}.*`, omit: [`${here}.*.*`] } });
     if (reply.type !== "result") throw new Error(reply.message);
-    return { node: Tree.get(reply.tree, path), signed: await Tree.verify(reply.tree, CoreEntity) };
+    const node = Tree.get(reply.tree, path);
+    return { node, text: JSON.stringify(node), signed: await Tree.verify(reply.tree, CoreEntity) };
   }
+
+  // The levels on screen, by path, with what the server said when each was loaded.
+  // Every 10 seconds the page asks again; a level whose answer changed gets an
+  // "update" link. Any change anywhere shows at the root too (its seq or a hash changes).
+  const levels = new Map();
 
   // A list of the fields of the node at path.
   async function showLevel(path) {
-    const { node, signed } = await fetchLevel(path);
+    const { node, text, signed } = await fetchLevel(path);
     const list = document.createElement("ul");
     for (const key of Object.keys(node)) {
       const step = Array.isArray(node) ? Number(key) : key;
       list.append(showField(key, node[key], [...path, step]));
     }
     if (!Object.keys(node).length) list.append(item("(empty)"));
-    return { list, signed, count: Object.keys(node).length };
+    return { list, text, signed, count: Object.keys(node).length };
   }
 
   // One field: a plain value is shown as it is; a branch is fetched when it's opened.
   function showField(key, value, path) {
-    if (!Tree.isObject(value)) return item(key, value);
+    if (!Tree.isObject(value)) return item(key, value, path);
     const li = document.createElement("li");
     const button = document.createElement("button");
     const note = document.createElement("span");
+    const update = document.createElement("a");
     button.textContent = key;
     button.setAttribute("aria-expanded", "false");
     note.className = "note";
-    li.append(button, note);
+    update.href = "#";
+    update.className = "update";
+    update.textContent = "changed on the server · update";
+    update.hidden = true;
+    li.append(button, note, update);
     let list;
-    button.onclick = async () => {
-      if (list) {
-        list.hidden = !list.hidden;
-        button.setAttribute("aria-expanded", String(!list.hidden));
-        return;
-      }
+    async function open() {
       note.textContent = "loading…";
       try {
         const level = await showLevel(path);
+        list?.remove();
+        forget(path);
         list = level.list;
         note.textContent = `${level.count} ${level.count === 1 ? "field" : "fields"} · ${level.signed ? "signature checks out ✓" : "signature does NOT check out"}`;
         note.classList.toggle("bad", !level.signed);
         button.setAttribute("aria-expanded", "true");
+        update.hidden = true;
         li.append(list);
+        levels.set(JSON.stringify(path), { path, text: level.text, changed: () => { update.hidden = false; } });
       } catch (error) {
         note.textContent = error.message;
         note.classList.add("bad");
       }
+    }
+    button.onclick = () => {
+      if (!list) return open();
+      list.hidden = !list.hidden;
+      button.setAttribute("aria-expanded", String(!list.hidden));
+    };
+    update.onclick = event => {
+      event.preventDefault();
+      open();
     };
     return li;
   }
 
-  function item(key, value) {
+  // Stops watching the levels at and below path (they're about to be replaced).
+  function forget(path) {
+    for (const [key, level] of levels) {
+      if (path.every((step, i) => level.path[i] === step)) levels.delete(key);
+    }
+  }
+
+  // A plain value. Clicking its name puts it in the editor below.
+  function item(key, value, path) {
     const li = document.createElement("li");
     const name = document.createElement("span");
     name.className = "key";
     name.textContent = key;
     li.append(name);
     if (arguments.length < 2) return li;
+    name.classList.add("editable");
+    name.title = "Edit this field";
+    name.onclick = () => {
+      editPath.value = path.join(".");
+      editValue.value = JSON.stringify(value, null, 2);
+      editPath.scrollIntoView({ behavior: "smooth", block: "center" });
+    };
     if (typeof value === "string" && value.includes("\n")) {
       // Long text, like a resource's code: folded up until asked for.
       const details = document.createElement("details");
@@ -261,12 +308,74 @@ try {
     return li;
   }
 
-  const top = await showLevel([]);
-  const caption = document.createElement("p");
-  caption.className = "tag";
-  caption.textContent = `The root · ${top.signed ? "signed by the " + CoreEntity.name + " ✓" : "signature does NOT check out"}`;
-  viewer.replaceChildren(caption, top.list);
+  // The whole viewer, from the root. Also what "Update everything" does.
+  const banner = document.getElementById("changed");
+  async function showRoot() {
+    const top = await showLevel([]);
+    const caption = document.createElement("p");
+    caption.className = "tag";
+    caption.textContent = `The root · seq ${JSON.parse(top.text).seq} · ${top.signed ? "signed by the " + CoreEntity.name + " ✓" : "signature does NOT check out"}`;
+    levels.clear();
+    levels.set("[]", { path: [], text: top.text, changed: () => { banner.hidden = false; } });
+    banner.hidden = true;
+    viewer.replaceChildren(caption, top.list);
+  }
+  document.getElementById("updateAll").onclick = showRoot;
+  await showRoot();
 
+  // The periodic check: ask again for every level on screen and mark the ones that changed.
+  async function check() {
+    for (const level of [...levels.values()]) {
+      try {
+        if ((await fetchLevel(level.path)).text !== level.text) level.changed();
+      } catch (error) {} // gone or unreachable for now; try again next time
+    }
+  }
+  setInterval(check, 10000);
+
+  // The editor: changes are signed here with your key, then sent to this server as a put
+  // of the whole owned branch they're in. The server checks them and passes them on.
+  const editPath = document.getElementById("editPath");
+  const editValue = document.getElementById("editValue");
+  const editResult = document.getElementById("editResult");
+  let me = null;
+  document.getElementById("keyFile").onchange = async event => {
+    try {
+      me = Entity.from(JSON.parse(await event.target.files[0].text()));
+      if (!me.privateKey) throw new Error("That file has no private key");
+      document.getElementById("keyStatus").textContent = `Signing as ${me.name || me.id} (${me.id})`;
+    } catch (error) {
+      me = null;
+      document.getElementById("keyStatus").textContent = `Couldn't use that file: ${error.message}`;
+    }
+  };
+
+  async function sendEdit(remove) {
+    editResult.classList.remove("bad");
+    try {
+      if (!me) throw new Error("Load your key first");
+      const path = editPath.value.split(".").filter(Boolean);
+      if (!path.length) throw new Error("Say which field to change, like notes.hello");
+      const value = remove ? undefined : JSON.parse(editValue.value);
+      // Get the whole tree, change it, and sign it as its owner (Tree.update checks that we are).
+      const reply = await server.ask({ type: "get", query: {} });
+      if (reply.type !== "result") throw new Error(reply.message);
+      const tree = reply.tree;
+      await Tree.update(tree, path, value, me);
+      // Send the owned branch the field is in: the nearest one above it.
+      let owned = [];
+      for (let i = 1; i < path.length; i++) if (Tree.get(tree, path.slice(0, i))?.owner) owned = path.slice(0, i);
+      const answer = await server.ask({ type: "put", path: owned, branch: Tree.get(tree, owned) });
+      if (answer.type !== "ok") throw new Error(answer.message);
+      editResult.textContent = `Sent. The server took it and is passing it on${owned.length ? ` (branch ${owned.join(".")})` : ""}.`;
+      check();
+    } catch (error) {
+      editResult.textContent = error instanceof SyntaxError ? "The new value isn't valid JSON (text needs quotes, like \"hello\")" : error.message;
+      editResult.classList.add("bad");
+    }
+  }
+  document.getElementById("send").onclick = () => sendEdit(false);
+  document.getElementById("remove").onclick = () => sendEdit(true);
 } catch (error) {
   viewer.textContent = `Couldn't load the tree: ${error.message}`;
 }

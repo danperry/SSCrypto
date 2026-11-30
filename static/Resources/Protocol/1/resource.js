@@ -7,7 +7,8 @@
 // A "put" hands over a newer signed copy of an owned branch. It's accepted only if the
 // branch has the same owner as ours, valid signatures, and is newer: a bigger seq, or the
 // same seq with a newer "integrated" stamp from the owner of the branch above (see Tree).
-// A version older than what that owner has already taken in is refused.
+// A version older than what that owner has already taken in is refused, and so is a
+// branch with parts left out (it has to be whole).
 const Crypto = await Network.loadResource("Crypto", 1);
 const Tree = await Network.loadResource("Tree", 1);
 const Query = await Network.loadResource("Query", 1);
@@ -31,6 +32,8 @@ export async function put(tree, path, branch) {
 	if (!Tree.isObject(current) || !current.owner) throw new Error(`No owned branch at ${JSON.stringify(path)}`);
 	if (Crypto.canonical(branch.owner) !== Crypto.canonical(current.owner)) throw new Error("Owner doesn't match");
 	if (!isNewer(branch, current)) throw new Error("Not newer than what we have");
+	// A branch with parts left out ({ "#": hash }) would erase those parts here.
+	if (hasStub(branch)) throw new Error("Send the whole branch: parts are left out");
 	if (!await Tree.verifyBranch(branch, Tree.entityLists(tree, path))) throw new Error("Bad signature");
 	if (path.length && branch.integrated && !await Tree.integratedOk(branch, Tree.parentOwner(tree, path))) throw new Error("Bad integrated stamp");
 	// If our stamp is the newer one, the branch has to fit it, and keeps it.
@@ -62,6 +65,12 @@ function ownedPaths(node, path) {
 		if (key !== "owner" && key !== "integrated") paths.push(...ownedPaths(node[key], [...path, Array.isArray(node) ? Number(key) : key]));
 	}
 	return paths;
+}
+
+// True if any part of node is a left-out { "#": hash }.
+function hasStub(node) {
+	if (Tree.isStub(node)) return true;
+	return Tree.isObject(node) && Object.values(node).some(hasStub);
 }
 
 // Newer: a bigger seq, or the same seq with a newer stamp.
