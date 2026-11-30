@@ -90,6 +90,19 @@ footer a { color: #d6e4d8; }
 footer .tree-row { display: flex; justify-content: center; gap: 4px; margin-bottom: 10px; }
 footer .tree-row svg { width: 8px; height: 20px; fill: #3f6a52; }
 
+/* Changes on the server, and the editor */
+.changed { background: var(--accent-soft); border-radius: 12px; padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.changed[hidden] { display: none; }
+.viewer .update { margin-left: 10px; font-size: 13px; font-weight: 600; }
+.viewer .editable { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.editor { margin-top: 24px; }
+.editor label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 16px; }
+.editor input, .editor textarea { font: 15px/1.4 "Source Code Pro", ui-monospace, monospace; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); }
+.editor .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.editor button.btn { border: 0; cursor: pointer; font-family: inherit; }
+.btn.quiet { background: var(--accent-soft); color: var(--text); }
+#editResult.bad, .bad { color: #b4532a; }
+
 /* The launch section: text beside the QR code */
 .launch { display: grid; grid-template-columns: 1fr 300px; gap: 36px; align-items: start; }
 .qr { margin: 0; }

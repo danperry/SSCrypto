@@ -48,6 +48,15 @@ export default {
 		assert.match((await Protocol.handle(other, put(firstAgain.games))).message, /Not newer/);
 	},
 
+	"a branch with parts left out is refused (it would erase them)": async Protocol => {
+		const ours = await makeTree();
+		const theirs = structuredClone(ours);
+		await Tree.update(theirs, ["games", "scores"], { alice: 2 }, alice);
+		theirs.games.scores = { "#": "left out" };
+		assert.match((await Protocol.handle(ours, put(theirs.games))).message, /left out/);
+		assert.equal(ours.games.scores.alice, 1);
+	},
+
 	"a forged stamp is refused": async Protocol => {
 		const ours = await makeTree();
 		const theirs = structuredClone(ours);
