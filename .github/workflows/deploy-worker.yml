@@ -1,0 +1,27 @@
+# Deploys the Tree of Life node to Cloudflare Workers (cloudflare/). It only runs when
+# started by hand: Actions > "Deploy the Workers node" > Run workflow.
+name: Deploy the Workers node
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check tree.json signatures
+        run: node node/check-tree.js
+      - name: Build
+        run: node cloudflare/build.js
+      - name: Deploy
+        run: npx --yes wrangler@4 deploy --config cloudflare/wrangler.toml
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

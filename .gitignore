@@ -1,2 +1,4 @@
 .DS_Store
 tree-of-life-data.json
+cloudflare/build/
+cloudflare/.wrangler/

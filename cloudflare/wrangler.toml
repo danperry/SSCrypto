@@ -1,0 +1,13 @@
+# A Tree of Life node on Cloudflare Workers (free plan). See README.md here.
+name = "tree-of-life-node"
+main = "worker.js"
+compatibility_date = "2025-11-01"
+
+# One Durable Object holds the node; its storage keeps the tree.
+[[durable_objects.bindings]]
+name = "NODE"
+class_name = "TreeNode"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["TreeNode"]
