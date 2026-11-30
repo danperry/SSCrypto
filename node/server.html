@@ -9,97 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Source+Sans+3:wght@400;600&family=Source+Code+Pro&display=swap" rel="stylesheet">
-<!-- The look comes from ridgevalley.io: the same colors, fonts, cards and fir trees. -->
-<style>
-  :root {
-    --bg: #f3f0e8; --surface: #fbfaf6; --text: #1f2a24; --muted: #55625a; --line: #dcd7ca;
-    --fir: #1d3a2c; --fir-2: #2f5a43; --moss: #6d8b4e;
-    --sky-top: #c9d6d6; --sky-bottom: #eef0e8; --m1: #a9bcbf; --m2: #7f9a91; --m3: #4d7462; --snow: #f6f7f3;
-    --accent: #2f5a43; --accent-ink: #ffffff; --accent-soft: #e3eadf;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #121a16; --surface: #19231e; --text: #e8ebe4; --muted: #a6b2a9; --line: #2a3830;
-      --fir: #0c1511; --fir-2: #8fbf9f; --moss: #9dbb7a;
-      --sky-top: #1b2a33; --sky-bottom: #3a4b4c; --m1: #2f4145; --m2: #24362f; --m3: #182820; --snow: #c9d2d0;
-      --accent: #8fbf9f; --accent-ink: #0f1d16; --accent-soft: #1d2b23;
-    }
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 18px/1.6 "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif; }
-  h1, h2, h3, .brand { font-family: Fraunces, Georgia, serif; }
-  a { color: var(--accent); }
-  .wrap { max-width: 920px; margin: 0 auto; padding: 0 20px; }
-  code, pre { font-family: "Source Code Pro", ui-monospace, Menlo, monospace; font-size: 15px; }
-
-  header.top { position: absolute; top: 0; left: 0; right: 0; z-index: 10; }
-  header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; gap: 16px; }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; text-decoration: none; color: var(--text); }
-  .brand svg { width: 34px; height: 34px; flex: none; }
-  nav { display: flex; gap: 20px; }
-  nav a { color: var(--text); opacity: .75; text-decoration: none; font-size: 16px; font-weight: 600; }
-  nav a:hover { opacity: 1; }
-
-  .hero { position: relative; overflow: hidden; background: linear-gradient(var(--sky-top), var(--sky-bottom) 70%); padding: 120px 0 0; text-align: center; }
-  .hero .intro { position: relative; z-index: 2; padding-bottom: 20px; }
-  .hero h1 { font-size: clamp(40px, 8vw, 64px); line-height: 1.05; margin: 0 0 14px; letter-spacing: -.01em; }
-  .hero p { color: var(--muted); max-width: 600px; margin: 0 auto; font-size: 20px; }
-  .hero .place { margin-top: 14px; font-size: 14px; letter-spacing: .14em; text-transform: uppercase; color: var(--fir-2); font-weight: 600; }
-  .ridges { display: block; width: 100%; height: clamp(140px, 22vw, 300px); margin-top: -30px; }
-  .ridges .m1 { fill: var(--m1); } .ridges .snow { fill: var(--snow); } .ridges .m2 { fill: var(--m2); }
-  .ridges .m3 { fill: var(--m3); } .ridges .m4 { fill: var(--fir); }
-
-  section { padding: 56px 0; }
-  section.forest { background: var(--fir); color: #e9efe8; }
-  section.forest .lead, section.forest .card p { color: #b9c9bd; }
-  section h2 { font-size: 32px; margin: 0 0 8px; }
-  .lead { color: var(--muted); margin: 0 0 28px; max-width: 640px; }
-  .divider { display: flex; justify-content: center; gap: 6px; padding: 8px 0 0; }
-  .divider svg { width: 10px; height: 26px; fill: var(--moss); opacity: .8; }
-  .divider svg:nth-child(2) { height: 34px; width: 13px; }
-
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; }
-  .card { background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-  section.forest .card { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.14); color: #f1f5ef; }
-  .card h3 { margin: 0; font-size: 22px; }
-  .card p { margin: 0; color: var(--muted); font-size: 16px; }
-  .card .tag, .tag { font-size: 12px; font-weight: 600; color: var(--moss); text-transform: uppercase; letter-spacing: .1em; }
-  section.forest .tag { color: #a9c98a; }
-  section.forest pre { background: rgba(0,0,0,.25); color: #e9efe8; }
-  section.forest a { color: #d6e4d8; }
-  .card pre { white-space: pre-wrap; word-break: break-all; }
-  pre { margin: 4px 0; padding: 12px 14px; border-radius: 10px; background: var(--accent-soft); overflow-x: auto; white-space: pre; }
-
-  /* The tree viewer */
-  .viewer { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; overflow-x: auto; }
-  .viewer ul { list-style: none; margin: 0; padding-left: 22px; border-left: 1px dashed var(--line); }
-  .viewer > ul { padding-left: 0; border: 0; }
-  .viewer li { margin: 2px 0; white-space: nowrap; }
-  .viewer button { font: inherit; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font-weight: 600; }
-  .viewer button::before { content: "▸ "; display: inline-block; width: 1.1em; }
-  .viewer button[aria-expanded="true"]::before { content: "▾ "; }
-  .viewer .key { font-weight: 600; }
-  .viewer .value { font-family: "Source Code Pro", ui-monospace, monospace; font-size: 15px; color: var(--muted); }
-  .viewer .note { font-size: 13px; color: var(--moss); margin-left: 8px; }
-  .viewer .bad { color: #b4532a; }
-  .viewer pre { white-space: pre; max-height: 360px; overflow: auto; }
-  .viewer details summary { cursor: pointer; color: var(--muted); }
-
-  .status { display: flex; flex-wrap: wrap; gap: 10px 26px; font-size: 16px; color: var(--muted); margin-top: 18px; }
-  .status b { color: var(--text); }
-  #peerList { font-family: "Source Code Pro", ui-monospace, monospace; font-size: 14px; color: var(--muted); }
-
-  footer { background: var(--fir); color: #b9c9bd; padding: 28px 0 40px; font-size: 15px; text-align: center; }
-  footer a { color: #d6e4d8; }
-  footer .tree-row { display: flex; justify-content: center; gap: 4px; margin-bottom: 10px; }
-  footer .tree-row svg { width: 8px; height: 20px; fill: #3f6a52; }
-
-  @media (max-width: 560px) {
-    nav { gap: 14px; } nav a { font-size: 15px; } .brand { font-size: 18px; }
-    .hero { padding-top: 96px; } .hero p { font-size: 18px; }
-    section { padding: 44px 0; } section h2 { font-size: 28px; }
-  }
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -112,8 +22,8 @@
     <a class="brand" href="https://ridgevalley.io/"><svg aria-hidden="true"><use href="#rv-mark"/></svg>Ridge Valley</a>
     <nav>
       <a href="#tree">Tree</a>
-      <a href="#run">Run a node</a>
-      <a href="#peers">Peers</a>
+      <a href="#launch">Browser node</a>
+      <a href="#run">Server</a>
     </nav>
   </div>
 </header>
@@ -123,6 +33,7 @@
     <div class="wrap intro">
       <h1>Tree of Life</h1>
       <p>This is a Tree of Life node. It keeps a copy of the tree, answers questions about it, and helps other nodes find each other. Every branch is signed, so you can check everything it sends you.</p>
+      <div class="actions"><a class="btn" href="node.html" target="_blank">Launch a browser node</a><a class="btn" href="#run">Run your own server</a></div>
       <div class="place">Anyone can run a node</div>
     </div>
     <svg class="ridges" viewBox="0 0 1440 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
@@ -142,58 +53,72 @@
     </div>
   </section>
 
-  <div class="divider" aria-hidden="true"><svg><use href="#fir"/></svg><svg><use href="#fir"/></svg><svg><use href="#fir"/></svg></div>
-
-  <section id="run" class="forest">
+  <section id="launch" class="forest">
     <div class="wrap">
-      <h2>Run your own node</h2>
-      <p class="lead">A node in a browser and a node on a server run the same code (the <code>PeerNode</code> resource, signed in the tree). Run a server on your own computer to try it, or put one on the internet so other people's nodes can find it. You need <a href="https://nodejs.org/">Node.js 22</a> or newer and nothing else.</p>
-      <div class="grid">
-        <article class="card">
-          <span class="tag">On your computer</span>
-          <h3>Run it locally</h3>
-          <p>Only your own computer can reach it. Good for trying things out.</p>
-<pre>git clone https://github.com/danperry/SSCrypto
-cd SSCrypto
-node node/server.js</pre>
-          <p>Then open <a href="http://127.0.0.1:8080/">127.0.0.1:8080</a>. Set <code>PORT</code> to use another port.</p>
-        </article>
-        <article class="card">
-          <span class="tag">On the internet</span>
-          <h3>Deploy a server</h3>
-          <p>Any host that runs Node 22 works: a small cloud server, a Raspberry Pi at home, or a service like Fly.io or Render. Open it to the network with <code>HOST</code>:</p>
-<pre>git clone https://github.com/danperry/SSCrypto
-cd SSCrypto
-HOST=0.0.0.0 PORT=8080 node node/server.js</pre>
-          <p>Or with Docker, using the Dockerfile in the repo:</p>
-<pre>docker build -t tree-of-life .
-docker run -p 8080:8080 tree-of-life</pre>
-          <p>Put it behind HTTPS (most hosts do that for you), so browsers on other sites can use it.</p>
-        </article>
-        <article class="card">
-          <span class="tag">In your browser</span>
-          <h3>You're already one</h3>
-          <p>This page is a node too. It says hello to this server, and links straight to the other browsers here with WebRTC. Linked browsers pass on introductions, so they can find each other even without a server.</p>
-        </article>
-      </div>
-      <p class="lead" style="margin-top:28px">Every server has the same API: send a JSON message to <code>POST /api</code> and get a JSON answer. For example, ask for the top of the tree:</p>
-<pre>curl -X POST <span class="here">http://127.0.0.1:8080</span>/api -d '{"type":"get","query":{"select":"$.*","omit":["$.*.*"]}}'</pre>
-      <p class="lead" style="margin-top:12px">Messages: <code>get</code> and <code>put</code> for the tree, <code>peers</code> for the nodes this one knows, and the signed <code>hello</code>, <code>signal</code> and <code>inbox</code> that nodes use to find each other and set up WebRTC links.</p>
+      <h2>Launch a browser node</h2>
+      <p class="lead">A node can run right in your browser, with nothing to install. It makes its own key, gets a copy of the tree from this server (its first connection), checks every signature, and then links straight to other browser nodes with WebRTC. Linked nodes answer each other's questions about the tree and pass on introductions, so they can find each other even without a server. It runs for as long as its tab stays open.</p>
+      <a class="btn" href="node.html" target="_blank">Launch my browser node</a>
     </div>
   </section>
 
-  <section id="peers">
+  <div class="divider" aria-hidden="true"><svg><use href="#fir"/></svg><svg><use href="#fir"/></svg><svg><use href="#fir"/></svg></div>
+
+  <section id="run">
     <div class="wrap">
-      <h2>Peers</h2>
-      <p class="lead">Who this browser node can see right now. Open this page in another tab or on another device to watch them link up.</p>
-      <div class="card">
-        <div class="status">
-          <span>This node: <b id="me">starting…</b></span>
-          <span>Heard about: <b id="heard">0</b></span>
-          <span>Linked with WebRTC: <b id="linked">0</b></span>
-        </div>
-        <div id="peerList"></div>
+      <h2>Run your own server</h2>
+      <p class="lead">A server runs the same node code as the browser, and stays up so other nodes can find it. The whole server is one file, with the tree built in. All it needs is <a href="https://nodejs.org/">Node.js</a> 22 or newer.</p>
+      <p><a class="btn" href="tree-of-life-server.js" download>Download tree-of-life-server.js</a></p>
+      <div class="grid" style="margin-top:24px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr))">
+        <article class="card">
+          <span class="tag">Your own computer</span>
+          <h3>Mac, Windows or Linux</h3>
+          <p>Install Node.js from <a href="https://nodejs.org/">nodejs.org</a>, download the file, then in a terminal in the folder you saved it to:</p>
+<pre>node tree-of-life-server.js</pre>
+          <p>Open <a href="http://127.0.0.1:8080/">127.0.0.1:8080</a>. Only this computer can reach it. To let other devices on your network in, start it with <code>HOST=0.0.0.0</code> in front (in Windows PowerShell, run <code>$env:HOST="0.0.0.0"</code> first).</p>
+        </article>
+        <article class="card">
+          <span class="tag">A cloud server or Raspberry Pi</span>
+          <h3>DigitalOcean, Hetzner, Linode, Lightsail…</h3>
+          <p>On any Linux machine with Node.js 22:</p>
+<pre>curl -O <span class="here"></span>/tree-of-life-server.js
+sudo HOST=0.0.0.0 PORT=80 node tree-of-life-server.js</pre>
+          <p>To keep it running after you log out and after restarts:</p>
+<pre>sudo tee /etc/systemd/system/tree-of-life.service &lt;&lt;END
+[Service]
+ExecStart=/usr/bin/node $PWD/tree-of-life-server.js
+WorkingDirectory=$PWD
+Environment=HOST=0.0.0.0 PORT=80
+Restart=always
+[Install]
+WantedBy=multi-user.target
+END
+sudo systemctl enable --now tree-of-life</pre>
+          <p>For HTTPS on your own domain, put <a href="https://caddyserver.com/">Caddy</a> in front: run the server on port 8080 and <code>caddy reverse-proxy --from your.domain --to localhost:8080</code>.</p>
+        </article>
+        <article class="card">
+          <span class="tag">Fly.io</span>
+          <h3>Fly.io</h3>
+          <p>Put the file in an empty folder, with this as <code>Dockerfile</code> next to it:</p>
+<pre>FROM node:22-alpine
+COPY tree-of-life-server.js .
+ENV HOST=0.0.0.0 PORT=8080
+CMD ["node", "tree-of-life-server.js"]</pre>
+          <p>Then, with the <a href="https://fly.io/docs/flyctl/install/">flyctl</a> tool, run <code>fly launch</code> in that folder (port 8080). Fly gives it an HTTPS address.</p>
+        </article>
+        <article class="card">
+          <span class="tag">Railway</span>
+          <h3>Railway</h3>
+          <p>Put the file in an empty folder, with this as <code>package.json</code> next to it:</p>
+<pre>{
+  "scripts": { "start": "HOST=0.0.0.0 node tree-of-life-server.js" },
+  "engines": { "node": ">=22" }
+}</pre>
+          <p>Then, with the <a href="https://docs.railway.com/guides/cli">Railway CLI</a>, run <code>railway init</code> and <code>railway up</code> in that folder, and turn on a public domain in the service's settings.</p>
+        </article>
       </div>
+      <p class="lead" style="margin-top:28px">Any other host that runs Node.js or Docker works the same way: run the file with <code>HOST=0.0.0.0</code> and the <code>PORT</code> the host gives you. Changes the server accepts are saved in <code>tree-of-life-data.json</code> next to where it runs.</p>
+      <p class="lead">Every server has the same API: send a JSON message to <code>POST /api</code> and get a JSON answer. For example, ask for the top of the tree:</p>
+<pre>curl -X POST <span class="here"></span>/api -d '{"type":"get","query":{"select":"$.*","omit":["$.*.*"]}}'</pre>
     </div>
   </section>
 </main>
@@ -201,7 +126,7 @@ docker run -p 8080:8080 tree-of-life</pre>
 <footer>
   <div class="wrap">
     <div class="tree-row" aria-hidden="true"><svg><use href="#fir"/></svg><svg><use href="#fir"/></svg><svg><use href="#fir"/></svg><svg><use href="#fir"/></svg><svg><use href="#fir"/></svg></div>
-    A <a href="https://ridgevalley.io/">Ridge Valley</a> platform · <a href="index.html">Open the app</a> · <a href="https://github.com/danperry/SSCrypto">Source</a>
+    A <a href="https://ridgevalley.io/">Ridge Valley</a> platform · <a href="index.html">Open the app</a>
   </div>
 </footer>
 
@@ -212,10 +137,11 @@ const viewer = document.getElementById("viewer");
 const api = new URL("api", location.href).href;
 for (const here of document.querySelectorAll(".here")) here.textContent = location.origin;
 
+
 try {
   const Tree = await Network.loadResource("Tree", 1);
   const CoreEntity = await Network.loadResource("CoreEntity", 1);
-  const { PeerNode, createKeys, httpLink } = await Network.loadResource("PeerNode", 1);
+  const { httpLink } = await Network.loadResource("PeerNode", 1);
   const server = httpLink(api);
 
   // The tree viewer: asks the server for one level of the tree at a time.
@@ -305,20 +231,6 @@ try {
   caption.textContent = `The root · ${top.signed ? "signed by the " + CoreEntity.name + " ✓" : "signature does NOT check out"}`;
   viewer.replaceChildren(caption, top.list);
 
-  // This page as a browser node: says hello to the server and links to other browsers.
-  const node = new PeerNode({ keys: await createKeys(), servers: [server], onUpdate: showPeers });
-  const short = id => id.slice(0, 10) + "…";
-  function showPeers() {
-    const linked = Object.keys(node.links);
-    const heard = [...new Set([...node.heard, ...linked])];
-    document.getElementById("me").textContent = short(node.id);
-    document.getElementById("heard").textContent = heard.length;
-    document.getElementById("linked").textContent = linked.length;
-    document.getElementById("peerList").textContent = heard.map(id => `${short(id)} ${linked.includes(id) ? "linked" : "linking…"}`).join("\n");
-    document.getElementById("peerList").style.whiteSpace = "pre";
-  }
-  await node.tick();
-  setInterval(() => node.tick(), 3000);
 } catch (error) {
   viewer.textContent = `Couldn't load the tree: ${error.message}`;
 }

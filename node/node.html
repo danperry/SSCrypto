@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Browser node</title>
+<meta name="theme-color" content="#1d3a2c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Source+Sans+3:wght@400;600&family=Source+Code+Pro&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  .status { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; font-size: 16px; }
+  .status dt { color: var(--muted); }
+  .status dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .peer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 16px; }
+  .peer code { color: var(--muted); }
+  .peer button { font: inherit; font-size: 14px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--accent-soft); color: var(--text); cursor: pointer; }
+  #log { max-height: 260px; overflow: auto; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<header class="top" style="position:static">
+  <div class="wrap">
+    <a class="brand" href="./">Tree of Life</a>
+    <nav><a href="./">Back to the server</a></nav>
+  </div>
+</header>
+
+<main>
+  <section style="padding-top:20px">
+    <div class="wrap">
+      <h2>Your browser node</h2>
+      <p class="lead">This tab is a Tree of Life node. It got its copy of the tree from the server, and links straight to other browser nodes with WebRTC. Keep the tab open to keep it running. Open this page on another device (or another tab) to watch them link up.</p>
+      <div class="card">
+        <dl class="status">
+          <dt>This node</dt><dd id="me">starting…</dd>
+          <dt>First connection</dt><dd id="server"></dd>
+          <dt>Its tree</dt><dd id="tree">getting it…</dd>
+          <dt>Linked peers</dt><dd id="linked">0</dd>
+        </dl>
+      </div>
+      <h3 style="margin-top:28px">Peers</h3>
+      <div class="card" id="peers"><p>No other nodes yet.</p></div>
+      <h3 style="margin-top:28px">What happened</h3>
+      <pre id="log"></pre>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+import Network from "./static/javascript/network.js";
+
+const log = text => { document.getElementById("log").textContent += `${new Date().toLocaleTimeString()}  ${text}\n`; };
+const short = id => id.slice(0, 12) + "…";
+
+try {
+  const Tree = await Network.loadResource("Tree", 1);
+  const CoreEntity = await Network.loadResource("CoreEntity", 1);
+  const { PeerNode, createKeys, httpLink } = await Network.loadResource("PeerNode", 1);
+
+  // The first connection: this server, or another one given as ?server=https://...
+  const serverAddress = new URL("api", new URLSearchParams(location.search).get("server") || location.href).href;
+  const server = httpLink(serverAddress);
+  document.getElementById("server").textContent = serverAddress;
+
+  // Get the whole tree from the server, and check it ourselves.
+  const reply = await server.ask({ type: "get", query: {} });
+  if (reply.type !== "result") throw new Error(reply.message);
+  const signed = await Tree.verify(reply.tree, CoreEntity);
+  document.getElementById("tree").textContent = `root seq ${reply.tree.seq}, ${signed ? "signed by the " + CoreEntity.name + " ✓" : "signature does NOT check out"}`;
+  log(`Got the tree from the server (root seq ${reply.tree.seq}); signature ${signed ? "checks out" : "does NOT check out"}.`);
+
+  // This tab's node: the same PeerNode code the server runs.
+  const node = new PeerNode({ tree: signed ? reply.tree : null, keys: await createKeys(), servers: [server], onUpdate: show });
+  document.getElementById("me").textContent = short(node.id);
+  log(`Started as node ${short(node.id)}.`);
+
+  let shown = "";
+  function show() {
+    const linked = Object.keys(node.links);
+    const heard = [...new Set([...node.heard, ...linked])];
+    const now = JSON.stringify([heard, linked]);
+    if (now === shown) return;
+    shown = now;
+    document.getElementById("linked").textContent = linked.length;
+    const list = document.getElementById("peers");
+    list.replaceChildren();
+    if (!heard.length) list.innerHTML = "<p>No other nodes yet.</p>";
+    for (const id of heard) {
+      const row = document.createElement("div");
+      row.className = "peer";
+      const name = document.createElement("code");
+      name.textContent = short(id);
+      const state = document.createElement("span");
+      state.textContent = node.links[id] ? "linked with WebRTC" : "linking…";
+      row.append(name, state);
+      if (node.links[id]) {
+        // Ask the peer, over the WebRTC link, for the top of its tree, and check it.
+        const ask = document.createElement("button");
+        ask.textContent = "Ask it for the tree";
+        ask.onclick = async () => {
+          const answer = await node.links[id].ask({ type: "get", query: { select: "$.*", omit: ["$.*.*"] } });
+          if (answer.type !== "result") return log(`${short(id)} answered: ${answer.message}`);
+          const ok = await Tree.verify(answer.tree, CoreEntity);
+          log(`${short(id)} sent the top of its tree over WebRTC: root seq ${answer.tree.seq}, signature ${ok ? "checks out" : "does NOT check out"}.`);
+        };
+        row.append(ask);
+      }
+      list.append(row);
+    }
+    log(`Knows ${heard.length} other node(s), linked with ${linked.length}.`);
+  }
+
+  await node.tick();
+  setInterval(() => node.tick(), 3000);
+} catch (error) {
+  log(`Couldn't start: ${error.message}`);
+}
+</script>
+</body>
+</html>

@@ -1,45 +1,78 @@
 // A Tree of Life server: a PeerNode (the same code that runs in the browser) behind a
-// small HTTP server. Run it on your own computer, or deploy it anywhere that runs Node 22.
+// small HTTP server. It needs Node.js 22 or newer and nothing else.
 //
-//   node node/server.js                         http://127.0.0.1:8080, only this computer
-//   HOST=0.0.0.0 PORT=80 node node/server.js    open to the network
+// The server is one file. Run from the repo, it reads its files (the pages, tree.json,
+// coreEntity.json, network.js) from the repo. Every server also hands out a copy of
+// itself at /tree-of-life-server.js: this code with all of those files built in, so
+// that one file is all anyone needs to run their own server.
 //
-//   GET  /        the server's page (node/server.html): how to run a server, and a Tree of Life viewer
-//   POST /api     a message for the node, as JSON; the answer is JSON. See PeerNode:
-//                 get, put, hello, peers, signal, inbox.
-//   GET  /tree.json, /coreEntity.json, /static/javascript/network.js, /index.html
-//                 the files a browser needs to load the resources (and the app)
+//   node node/server.js                       http://127.0.0.1:8080, only this computer
+//   HOST=0.0.0.0 PORT=80 node node/server.js  open to the network
 //
-// Only those files are served, never the rest of the repo (keys/ holds the root's private key).
-// A put that the node accepts is saved to tree.json.
+//   GET  /                         the server's page: a Tree of Life viewer and how to run a server
+//   GET  /node.html                a browser node whose first connection is to this server
+//   GET  /tree-of-life-server.js   this server as one file, to download and run anywhere
+//   POST /api                      a message for the node, as JSON; the answer is JSON.
+//                                  See PeerNode: get, put, hello, peers, signal, inbox.
+//   GET  /style.css, /tree.json, /coreEntity.json, /static/javascript/network.js, /index.html
+//                                  the files the pages need to load the resources (and the app)
+//
+// A put that the node accepts is saved to tree-of-life-data.json in the folder you run
+// it from (or TREE_FILE), and that copy is used again next time if it's at least as new.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const browser = require('./browser');
-browser({ saveToDisk: true });
 
-const root = path.join(__dirname, '..');
 const host = process.env.HOST || '127.0.0.1';
 const port = process.env.PORT || 8080;
-const files = {
+const treeFile = process.env.TREE_FILE || path.join(process.cwd(), 'tree-of-life-data.json');
+const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json' };
+
+// The files the server serves, by URL path. In the single file they're built in
+// (the line above this code: const builtIn = {...}); otherwise they're read from the repo.
+const repo = {
   '/': 'node/server.html',
+  '/node.html': 'node/node.html',
+  '/style.css': 'node/style.css',
   '/index.html': 'index.html',
   '/tree.json': 'tree.json',
   '/coreEntity.json': 'coreEntity.json',
   '/static/javascript/network.js': 'static/javascript/network.js'
 };
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json' };
+const files = typeof builtIn !== 'undefined' ? builtIn : {};
+if (typeof builtIn === 'undefined') {
+  for (const [url, file] of Object.entries(repo)) files[url] = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+}
+// This code, without the built-in files, for /tree-of-life-server.js.
+const code = fs.readFileSync(__filename, 'utf8').replace(/^const builtIn = .*\n/, '');
+
+// Just enough of a browser for the resources: they fetch tree.json and coreEntity.json,
+// which come from the files above.
+const home = 'file:///tree-of-life';
+globalThis.document = { baseURI: home + '/' };
+globalThis.NetworkHome = home + '/static/javascript/network.js';
+globalThis.fetch = async url => {
+  const text = files[new URL(url).pathname.slice('/tree-of-life'.length)];
+  if (text === undefined) return { ok: false, json: async () => { throw new Error(`Not found: ${url}`); } };
+  return { ok: true, text: async () => text, json: async () => JSON.parse(text) };
+};
 
 async function main() {
-  const Network = await browser.loadNetwork();
+  const { default: Network } = await import('data:text/javascript,' + encodeURIComponent(files['/static/javascript/network.js']));
   const { PeerNode, createKeys } = await Network.loadResource('PeerNode', 1);
-  const TreeStore = await Network.loadResource('TreeStore', 1);
   const Tree = await Network.loadResource('Tree', 1);
   const CoreEntity = await Network.loadResource('CoreEntity', 1);
 
-  const { tree } = await TreeStore.load();
-  if (!tree || !await Tree.verify(tree, CoreEntity)) throw new Error("tree.json is missing or isn't signed by the CoreEntity");
-  const node = new PeerNode({ tree, keys: await createKeys(), onChange: tree => TreeStore.save(tree) });
+  // Start with the built-in tree, or the saved one if it checks out and is at least as new.
+  let tree = JSON.parse(files['/tree.json']);
+  if (fs.existsSync(treeFile)) {
+    const saved = JSON.parse(fs.readFileSync(treeFile, 'utf8'));
+    if (saved.seq >= tree.seq && await Tree.verify(saved, CoreEntity)) tree = saved;
+  }
+  if (!await Tree.verify(tree, CoreEntity)) throw new Error("The tree isn't signed by the CoreEntity");
+
+  const save = tree => fs.writeFileSync(treeFile, JSON.stringify(tree, null, 2) + '\n');
+  const node = new PeerNode({ tree, keys: await createKeys(), onChange: save });
 
   http.createServer(async (req, res) => {
     const url = req.url.split('?')[0];
@@ -60,18 +93,19 @@ async function main() {
       return res.end(JSON.stringify(await node.handle(message)));
     }
 
-    if (req.method !== 'GET' || !files[url]) {
+    if (req.method === 'GET' && url === '/tree-of-life-server.js') {
+      // This server with every file built in, including the newest tree it has.
+      const builtIn = { ...files, '/tree.json': JSON.stringify(node.tree) };
+      res.setHeader('Content-Type', 'text/javascript');
+      res.setHeader('Content-Disposition', 'attachment; filename="tree-of-life-server.js"');
+      return res.end(`const builtIn = ${JSON.stringify(builtIn)};\n` + code);
+    }
+    if (req.method !== 'GET' || files[url] === undefined) {
       res.statusCode = 404;
       return res.end('Not found');
     }
-    fs.readFile(path.join(root, files[url]), (err, data) => {
-      if (err) {
-        res.statusCode = 404;
-        return res.end('Not found');
-      }
-      res.setHeader('Content-Type', types[path.extname(files[url])]);
-      res.end(data);
-    });
+    res.setHeader('Content-Type', types[path.extname(url)] || types['.html']);
+    res.end(url === '/tree.json' ? JSON.stringify(node.tree) : files[url]);
   }).listen(port, host, () => console.log(`Tree of Life server (root seq ${tree.seq}) at http://${host}:${port}/`));
 }
 
