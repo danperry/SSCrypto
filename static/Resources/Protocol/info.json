@@ -5,7 +5,8 @@
     "1": {
       "added": {
         "handle(tree, message)": "Answers a message. Async.",
-        "put(tree, path, branch)": "Replaces the owned branch at path with a newer signed copy (same owner, bigger seq, valid signatures). Keeps our copies of delegated branches that are newer. Async."
+        "put(tree, path, branch)": "Replaces the owned branch at path with a newer signed copy: same owner, valid signatures, and a bigger seq or the same seq with a newer integrated stamp. Refuses versions older than our stamp. Keeps our copies of delegated branches that are newer. Async.",
+        "merge(tree, other)": "Brings every owned branch of other (another copy of the tree) that's newer than ours into tree, each checked like a put. Async."
       }
     }
   }

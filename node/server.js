@@ -18,7 +18,15 @@
 //                                  the files the pages need to load the resources (and the app)
 //
 // A put that the node accepts is saved to tree-of-life-data.json in the folder you run
-// it from (or TREE_FILE), and that copy is used again next time if it's at least as new.
+// it from (or TREE_FILE). Next time, the newer parts of that copy and of the built-in
+// tree are combined, branch by branch, so nothing newer is lost.
+//
+// Updates spread: the server sends every update it accepts to the servers in SERVERS
+// (comma-separated addresses; for now, by default, the test node on Cloudflare that
+// takes updates in for the root's owner) and to every node that polls it, and polls
+// those servers for updates every few seconds. SERVERS= (empty) turns that off.
+// INTEGRATE_KEY=<key file> lets this server take updates in for the entity in that file
+// (a saved User with its privateKey), like the Cloudflare node does for the root.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -26,6 +34,7 @@ const path = require('path');
 const host = process.env.HOST || '127.0.0.1';
 const port = process.env.PORT || 8080;
 const treeFile = process.env.TREE_FILE || path.join(process.cwd(), 'tree-of-life-data.json');
+const servers = (process.env.SERVERS ?? 'https://tree-of-life-node.danperry.workers.dev').split(',').filter(Boolean);
 const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.js': 'text/javascript', '.json': 'application/json' };
 
 // The files the server serves, by URL path. In the single file they're built in
@@ -56,7 +65,9 @@ const code = fs.readFileSync(__filename, 'utf8').replace(/^const builtIn = .*\n/
 const home = 'file:///tree-of-life';
 globalThis.document = { baseURI: home + '/' };
 globalThis.NetworkHome = home + '/static/javascript/network.js';
-globalThis.fetch = async url => {
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (url, options) => {
+  if (!String(url).startsWith(home)) return realFetch(url, options); // other servers
   const text = files[new URL(url).pathname.slice('/tree-of-life'.length)];
   if (text === undefined) return { ok: false, json: async () => { throw new Error(`Not found: ${url}`); } };
   return { ok: true, text: async () => text, json: async () => JSON.parse(text) };
@@ -64,20 +75,27 @@ globalThis.fetch = async url => {
 
 async function main() {
   const { default: Network } = await import('data:text/javascript,' + encodeURIComponent(files['/static/javascript/network.js']));
-  const { PeerNode, createKeys } = await Network.loadResource('PeerNode', 1);
+  const { PeerNode, createKeys, httpLink } = await Network.loadResource('PeerNode', 1);
   const Tree = await Network.loadResource('Tree', 1);
+  const Protocol = await Network.loadResource('Protocol', 1);
   const CoreEntity = await Network.loadResource('CoreEntity', 1);
+  const { User } = await Network.loadResource('Entity', 1);
 
-  // Start with the built-in tree, or the saved one if it checks out and is at least as new.
-  let tree = JSON.parse(files['/tree.json']);
+  // Start with the built-in tree, and bring in whatever is newer in the saved copy.
+  const tree = JSON.parse(files['/tree.json']);
+  if (!await Tree.verify(tree, CoreEntity)) throw new Error("The tree isn't signed by the CoreEntity");
   if (fs.existsSync(treeFile)) {
     const saved = JSON.parse(fs.readFileSync(treeFile, 'utf8'));
-    if (saved.seq >= tree.seq && await Tree.verify(saved, CoreEntity)) tree = saved;
+    if (await Tree.verify(saved, CoreEntity)) await Protocol.merge(tree, saved);
   }
-  if (!await Tree.verify(tree, CoreEntity)) throw new Error("The tree isn't signed by the CoreEntity");
 
   const save = tree => fs.writeFileSync(treeFile, JSON.stringify(tree, null, 2) + '\n');
-  const node = new PeerNode({ tree, keys: await createKeys(), onChange: save });
+  const integrator = process.env.INTEGRATE_KEY ? new User(JSON.parse(fs.readFileSync(process.env.INTEGRATE_KEY, 'utf8'))) : null;
+  const node = new PeerNode({ tree, keys: await createKeys(), servers: servers.map(address => httpLink(new URL('/api', address).href)), isServer: true, integrator, onChange: save });
+  if (servers.length) {
+    node.tick();
+    setInterval(() => node.tick(), 5000);
+  }
 
   http.createServer(async (req, res) => {
     let url = req.url.split('?')[0];
@@ -113,7 +131,7 @@ async function main() {
     res.setHeader('Content-Type', types[path.extname(url)] || types['.html']);
     if (url.endsWith('.png')) return res.end(Buffer.from(files[url], 'base64'));
     res.end(url === '/tree.json' ? JSON.stringify(node.tree) : files[url]);
-  }).listen(port, host, () => console.log(`Tree of Life server (root seq ${tree.seq}) at http://${host}:${port}/`));
+  }).listen(port, host, () => console.log(`Tree of Life server (root seq ${tree.seq}) at http://${host}:${port}/` + (servers.length ? `, sharing updates with ${servers.join(', ')}` : '')));
 }
 
 // The request body as text, up to 1 MB.

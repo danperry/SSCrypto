@@ -12,18 +12,24 @@ server don't mention it; community nodes run `tree-of-life-server.js`.
 - `worker.js` sends every request to one Durable Object, `TreeNode`. It runs the
   `PeerNode`, keeps the peers and their waiting signals in memory (like the Node server),
   and saves the tree in the Durable Object's own storage after each accepted `put`.
-  When it starts, it uses that saved tree if it checks out and is at least as new as the
-  `tree.json` it was built with.
 - Workers can't run code from text, so `network.js` can't load resources there.
   `build.js` checks each resource's signature in `tree.json` against `coreEntity.json`
   and writes its exact code to `build/`, which the Worker bundles. It also writes the
   pages, and `node/server.js` for the `/tree-of-life-server.js` download.
 - Signaling is the same HTTP polling the Node server uses (`hello`, `signal`, `inbox`),
   so no WebSockets are needed.
+- **For now it takes updates in for the root's owner.** With the `ROOT_KEY` secret (the
+  saved `defaultPlatformOwner` from `keys/`), every update it accepts to a branch just
+  below the root (like `games` or `club`) gets an `integrated` stamp signed with the root
+  key, and the stamped branch goes back out to every node that polls it. Community
+  servers send it their updates (their `SERVERS` setting points here by default) and
+  poll it for the stamped ones. Without the secret it just passes updates on.
+- When it starts, it combines the `tree.json` it was built with and its saved tree
+  branch by branch, keeping the newer of each, so a redeploy doesn't lose updates.
 
 ## Deploy
 
-From GitHub: Actions, "Deploy the Workers node", Run workflow. It uses the repo's
+It deploys itself whenever a merge to master changes something it's built from (the resources, `tree.json`, the pages, `cloudflare/`, ...). To deploy by hand from GitHub: Actions, "Deploy the Workers node", Run workflow. It uses the repo's
 `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets; the token needs the
 "Workers Scripts: Edit" permission as well as Pages.
 
@@ -32,12 +38,14 @@ From your computer (Node 22):
     node cloudflare/build.js
     npx wrangler@4 login
     npx wrangler@4 deploy --config cloudflare/wrangler.toml
+    npx wrangler@4 secret put ROOT_KEY --config cloudflare/wrangler.toml < keys/defaultPlatformOwner.json
 
 It answers at `https://tree-of-life-node.<your subdomain>.workers.dev`. Deploy again
 after `tree.json` or the resources change, so new nodes start from the new tree.
 
 Try it locally with `npx wrangler@4 dev --config cloudflare/wrangler.toml` after the
-build step.
+build step (put `ROOT_KEY=<the key file's JSON on one line>` in `cloudflare/.dev.vars` to
+try integrating).
 
 ## Free plan limits
 

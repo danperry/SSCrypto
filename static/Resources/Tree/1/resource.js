@@ -5,10 +5,21 @@
 //   entities  - on an owned node, the entities its owner lists: { id: record }
 //   seq       - update counter of an owned node; bigger is newer
 //   signature - the owner's signature over the node's hash
+//   integrated - on a delegated branch, { seq, hash, signature }: the owner of the branch
+//               above has taken in this branch's version seq (its contentHash is hash),
+//               signed by that owner. See integrate() below.
 //   "#"       - { "#": hash } stands in for a part of the tree that was left out
 //
 // An owner signs its branch down to the next "owner" and no further.
 // The parent's signature only covers a delegated child's owner block.
+//
+// A delegated branch changes without its parent: its owner bumps its seq and signs it.
+// The parent's owner then takes the new version in by signing an "integrated" stamp on
+// it (no change to the parent itself). A branch is valid if its own signature checks out
+// and either it has no stamp, or its seq is above the stamp's (a newer version the parent
+// hasn't taken in yet: "pending"), or its seq and content are the stamp's ("integrated").
+// A version below the stamp's seq, or a different one at the same seq, is refused: once
+// the parent has taken in a version, that settles conflicts between versions.
 //
 // An owner id is looked up in the entities lists of the owned branches above it,
 // nearest first, up to the root. A branch's own list never counts for its own
@@ -38,7 +49,7 @@ export async function contentHash(node) {
 	if (!isObject(node)) return Crypto.hash(Crypto.canonical(node));
 	const parts = Array.isArray(node) ? [] : {};
 	for (const key of Object.keys(node)) {
-		if (key !== "signature") parts[key] = await hash(node[key]);
+		if (key !== "signature" && key !== "integrated") parts[key] = await hash(node[key]);
 	}
 	return Crypto.hash(Crypto.canonical(parts));
 }
@@ -78,8 +89,42 @@ export async function verifyBranch(node, lists = []) {
 	const below = [...lists, node.entities || {}];
 	for (const child of delegatedChildren(node)) {
 		if (!await verifyBranch(child, below)) return false;
+		if (child.integrated && !await integratedOk(child, record)) return false;
 	}
 	return true;
+}
+
+// True if node's "integrated" stamp is signed by parentRecord (the owner of the branch
+// above) and node is that version or a newer one.
+export async function integratedOk(node, parentRecord) {
+	const { seq, hash, signature } = node.integrated || {};
+	if (!parentRecord || !await Entity.from(parentRecord).verify(Crypto.canonical({ hash, seq }), signature)) return false;
+	return fitsStamp(node, node.integrated);
+}
+
+// True if node is the version the stamp names, or newer. (Doesn't check the stamp's signature.)
+export async function fitsStamp(node, stamp) {
+	if ((node.seq || 0) > stamp.seq) return true;
+	return (node.seq || 0) === stamp.seq && await contentHash(node) === stamp.hash;
+}
+
+// The parent's owner takes in the current version of the delegated branch at path: it
+// signs an "integrated" stamp with the branch's seq and hash. Only that owner may.
+export async function integrate(tree, path, entity) {
+	const node = get(tree, path);
+	if (!path.length || !isObject(node) || !node.owner) throw new Error(`No delegated branch at ${JSON.stringify(path)}`);
+	const record = parentOwner(tree, path);
+	if (!record || record.id !== entity.id || record.publicKey !== entity.publicKey) {
+		throw new Error(`"${entity.id}" doesn't own the branch above ${JSON.stringify(path)}`);
+	}
+	const stamp = { seq: node.seq || 0, hash: await contentHash(node) };
+	node.integrated = { ...stamp, signature: await entity.sign(Crypto.canonical(stamp)) };
+}
+
+// The record of the owner of the nearest owned branch above path (not at it), or null.
+export function parentOwner(tree, path) {
+	const { owned, ownedLists } = walk(tree, path);
+	return owned.owner ? findIn(ownedLists, owned.owner) : null;
 }
 
 // Checks the whole tree. core is the record of the entity trusted to own the root.
@@ -104,7 +149,7 @@ export function get(tree, path) {
 export async function update(tree, path, value, entity) {
 	const last = path[path.length - 1];
 	if (path.length === 0) throw new Error("Can't replace the root");
-	if (["owner", "seq", "signature"].includes(last)) throw new Error(`"${last}" can't be set directly; use delegate`);
+	if (["owner", "seq", "signature", "integrated"].includes(last)) throw new Error(`"${last}" can't be set directly; use delegate`);
 
 	const { parent, owned, ownedLists } = walk(tree, path);
 	const record = owned.owner && findIn(ownedLists, owned.owner);
