@@ -1,0 +1,3 @@
+# The server never needs the private key, so keep it out of the image.
+keys
+.git

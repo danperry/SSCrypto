@@ -13,6 +13,9 @@ Where the work stands, and what's next. The rules for working in this repo are i
 
 - The page (baseApp) shows the Tree of Life at the top as collapsible branches. It asks for the tree with the resources' code left out, and each left-out part has a "load branch" link that sends a `get` for it. Below the tree: a description of each top-level section, then the demo of signing, queries and the protocol.
 
+- **Nodes and the server.** `PeerNode` (a resource, so it's signed in the ToL) is one node of the network, and the same code runs in the browser and in `node/server.js`. It answers `get`/`put` for its tree, signed `hello` (discovery), `peers`, signed `signal` (WebRTC set-up messages) and signed `inbox`. Browser nodes link to each other with WebRTC data channels (STUN only, no TURN), and pass signals on for peers they're linked to, so linked peers can introduce each other. `node/server.js` puts a PeerNode behind HTTP: `POST /api` for messages, and `GET /` for its page (`node/server.html`, styled like ridgevalley.io), with instructions for running a server locally or deployed (plain Node 22 or the `Dockerfile`) and a ToL viewer that fetches one level per click and checks each answer's signature. It serves only the files browsers need, never `keys/`. Accepted puts are saved to `tree.json`. `node/app.js` is still the local dev server for the app (with `PUT /tree.json`).
+- Query results now always keep an owned branch's `owner`, `entities`, `seq` and `signature`, even when `omit` matches them, so one-level answers verify.
+
 ## Known gotcha
 
 - `TreeStore` only compares the **root** `seq`. An edit to a delegated branch (e.g. `games`) bumps that branch's `seq`, not the root's, so it doesn't count as newer. If `tree.json` only changed below the root, clear the browser's copy with `localStorage.removeItem("SSCrypto.tree")` as before.
@@ -20,11 +23,13 @@ Where the work stands, and what's next. The rules for working in this repo are i
 ## Next steps
 
 1. **A client way to make changes:** edit a branch, sign it, and send it as a `put`.
-2. **Then the server.** Decisions Dan still needs to make first:
-   - Is the server the main store everyone syncs with, or one peer among many?
-   - Transport and hosting: a single `POST /protocol` (JSON in, JSON out), maybe WebSocket for live updates; HTTPS and CORS if it's hosted anywhere but locally.
+2. **Grow the network.** The server and browser nodes exist (see above). Still open:
+   - Deploy a server somewhere (Cloudflare Pages is static and can't run it).
+   - Servers talking to other servers (Node has no built-in WebRTC; HTTP between servers is the simple option), and servers syncing trees with each other.
+   - Browser nodes keeping a tree of their own and answering `get` over their links.
    - Are all reads public, or do some branches need signed requests and read permissions?
    - How peers catch up: "changes since seq X", or comparing `{"#": hash}` stubs.
+   - Signals are signed but not encrypted, so a server can read the connection details passing through it.
 3. **Before going public:** make a new root key and keep it out of git (the current one is public in this repo, see [keys/README.md](keys/README.md)); reset every resource to version 1; keep private keys out of plain localStorage (non-extractable keys in IndexedDB, or encrypted with a passphrase); add size, query-cost and rate limits; add a protocol version to messages (`{ v: 1, type, ... }`); retire `PUT /tree.json`.
 
 ## Later
