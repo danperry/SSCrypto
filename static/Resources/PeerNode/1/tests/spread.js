@@ -92,5 +92,22 @@ export default {
 			assert.equal(signals.length, 1);
 			assert.equal(signals[0].branch.scores.alice, 2);
 		}
+	},
+
+	"the peers list says each peer's type and a server's address": async ({ PeerNode, createKeys, sign, httpLink }) => {
+		const server = new PeerNode({ tree: null, keys: await createKeys(), isServer: true, servers: [httpLink("https://up.example/api")] });
+		const browser = await createKeys();
+		const other = await createKeys();
+		const sneaky = await createKeys();
+		await server.handle(await sign({ type: "hello" }, browser));
+		await server.handle(await sign({ type: "hello", server: true, address: "https://other.example" }, other));
+		await server.handle(await sign({ type: "hello", server: true, address: "javascript:alert(1)" }, sneaky));
+		const { list } = await server.handle({ type: "peers" });
+		assert.deepEqual(list, [
+			{ id: browser.publicKey, type: "browser", address: undefined },
+			{ id: other.publicKey, type: "server", address: "https://other.example" },
+			{ id: sneaky.publicKey, type: "server", address: undefined },
+			{ type: "server", address: "https://up.example" }
+		]);
 	}
 };

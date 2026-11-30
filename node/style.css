@@ -95,7 +95,11 @@ footer .tree-row svg { width: 8px; height: 20px; fill: #3f6a52; }
 .changed[hidden] { display: none; }
 .viewer .update { margin-left: 10px; font-size: 13px; font-weight: 600; }
 .viewer .editable { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
-.editor { margin-top: 24px; }
+.editor, .peers { margin-top: 24px; }
+.peers table { width: 100%; border-collapse: collapse; font-size: 16px; }
+.peers th, .peers td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.peers td.id { font-family: "Source Code Pro", ui-monospace, monospace; font-size: 14px; }
+.peers a { overflow-wrap: anywhere; }
 .editor label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 16px; }
 .editor input, .editor textarea { font: 15px/1.4 "Source Code Pro", ui-monospace, monospace; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); }
 .editor .actions { display: flex; flex-wrap: wrap; gap: 10px; }

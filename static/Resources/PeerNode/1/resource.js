@@ -3,9 +3,11 @@
 //
 // A node answers messages with node.handle(message, from):
 //   get, put   read or update the tree (see Protocol)
-//   hello      a signed "I'm here" ({ server: true } from a server); the answer lists
-//              the other peers this node knows that can take WebRTC links
-//   peers      the peers this node knows
+//   hello      a signed "I'm here" ({ server: true, address } from a server, with the
+//              web address it says it can be reached at); the answer lists the other
+//              peers this node knows that can take WebRTC links
+//   peers      the peers this node knows, and in "list" each one's type ("browser" or
+//              "server") and a server's address
 //   signal     a signed WebRTC message for another peer: used if it's for us, passed on
 //              over an open link to that peer, or kept until that peer asks for its inbox
 //   inbox      a signed request for the messages waiting for you (signals and updates)
@@ -60,6 +62,7 @@ export async function verify(message) {
 // A link to a server: ask(message) posts it to the server's /api and gives the answer.
 export function httpLink(url) {
 	return {
+		url,
 		async ask(message) {
 			const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(message) });
 			return response.json();
@@ -71,12 +74,13 @@ export class PeerNode {
 	// tree: the copy of the Tree of Life this node serves (or null).
 	// keys: from createKeys(). servers: links to servers (from httpLink).
 	// isServer: true for a server (it says so in its hellos, so browsers don't try WebRTC).
+	// address: a server's own web address, like "https://example.org", sent in its hellos.
 	// integrator, shouldIntegrate(path, branch): see the top of this file.
 	// onChange(tree) runs after a put changed the tree; onUpdate() after the peers or links changed.
-	constructor({ tree = null, keys, servers = [], isServer = false, integrator = null, shouldIntegrate = () => true, onChange, onUpdate }) {
-		Object.assign(this, { tree, keys, servers, isServer, integrator, shouldIntegrate, onChange, onUpdate });
+	constructor({ tree = null, keys, servers = [], isServer = false, address = null, integrator = null, shouldIntegrate = () => true, onChange, onUpdate }) {
+		Object.assign(this, { tree, keys, servers, isServer, address, integrator, shouldIntegrate, onChange, onUpdate });
 		this.id = keys.publicKey;
-		this.peers = {};        // id -> { time it last said hello, server }
+		this.peers = {};        // id -> { time it last said hello, server, address }
 		this.waiting = {};      // id -> messages waiting for that peer
 		this.links = {};        // id -> open data channel link (has ask(message))
 		this.connections = {};  // id -> RTCPeerConnection
@@ -94,12 +98,14 @@ export class PeerNode {
 				if (type === "put" && reply.type === "ok") await this.accepted(message.path, from);
 				return reply;
 			}
-			if (type === "peers") return { type: "peers", peers: this.knownPeers() };
+			if (type === "peers") return { type: "peers", peers: this.knownPeers(), list: this.peerList() };
 			if (!["hello", "signal", "inbox"].includes(type)) throw new Error(`Unknown message type "${type}"`);
 			if (!await verify(message)) throw new Error("Bad signature");
 
 			if (type === "hello") {
-				this.peers[message.from] = { time: Date.now(), server: message.server === true };
+				// Only plain web addresses, so a page can safely link to them.
+				const address = /^https?:\/\/[^\s"<>]+$/.test(message.address) ? message.address : undefined;
+				this.peers[message.from] = { time: Date.now(), server: message.server === true, address };
 				return { type: "peers", peers: this.knownPeers().filter(id => id !== message.from) };
 			}
 			if (type === "inbox") {
@@ -124,6 +130,19 @@ export class PeerNode {
 		}
 		const browsers = Object.keys(this.peers).filter(id => !this.peers[id].server);
 		return [...new Set([...browsers, ...Object.keys(this.links)])].filter(id => id !== this.id);
+	}
+
+	// Every peer we're in touch with: the ones that said hello lately, the ones we're
+	// linked to, and the servers we poll. { id, type: "browser" or "server", address }
+	peerList() {
+		this.knownPeers(); // forgets the old ones
+		const list = Object.entries(this.peers).map(([id, peer]) => ({ id, type: peer.server ? "server" : "browser", address: peer.address }));
+		for (const id of Object.keys(this.links)) if (!this.peers[id]) list.push({ id, type: "browser" });
+		for (const server of this.servers) {
+			const address = server.url?.replace(/\/api$/, "");
+			if (address && !list.some(peer => peer.address === address)) list.push({ type: "server", address });
+		}
+		return list;
 	}
 
 	// After a put changed our tree: save, take it in if we're its integrator, and send it on.
@@ -177,7 +196,8 @@ export class PeerNode {
 		const heard = [];
 		for (const server of this.servers) {
 			try {
-				heard.push(...((await server.ask(await sign({ type: "hello", server: this.isServer }, this.keys))).peers || []));
+				const hello = { type: "hello", server: this.isServer, ...(this.address && { address: this.address }) };
+				heard.push(...((await server.ask(await sign(hello, this.keys))).peers || []));
 				const inbox = await server.ask(await sign({ type: "inbox" }, this.keys));
 				for (const message of inbox.signals || []) await this.handle(message, server);
 			} catch (error) {}

@@ -56,6 +56,15 @@
       <p class="changed" id="changed" hidden>The tree has changed on this server. <button class="btn" id="updateAll">Update everything</button> or use "update" on a branch.</p>
       <div class="viewer" id="viewer">Loading the tree…</div>
 
+      <div class="card peers">
+        <h3>Connected peers</h3>
+        <p>The nodes this server is in touch with right now: browser nodes and other servers that checked in during the last two minutes, and the servers it shares updates with. A server's address is the one it gives.</p>
+        <table>
+          <thead><tr><th>Type</th><th>Node</th></tr></thead>
+          <tbody id="peerList"><tr><td colspan="2">Loading…</td></tr></tbody>
+        </table>
+      </div>
+
       <div class="card editor">
         <h3>Edit the tree</h3>
         <p>Load your key, pick a field (click one in the tree above, or type its path), and send the new value. The change is signed here in this page, then sent to this server, which checks it and passes it on to the rest of the network. Your key never leaves this page. You can only change branches your key owns.</p>
@@ -332,6 +341,38 @@ try {
     }
   }
   setInterval(check, 10000);
+
+  // The peers this server is in touch with, refreshed every 10 seconds.
+  async function showPeers() {
+    const rows = [];
+    try {
+      const { list = [] } = await server.ask({ type: "peers" });
+      for (const peer of list) {
+        const row = document.createElement("tr");
+        const type = document.createElement("td");
+        const who = document.createElement("td");
+        type.textContent = peer.type === "server" ? "Server" : "Browser node";
+        if (peer.address) {
+          const link = document.createElement("a");
+          link.href = peer.address;
+          link.textContent = peer.address;
+          who.append(link);
+        } else {
+          who.textContent = peer.id ? `${peer.id.slice(0, 12)}…` : "?";
+          who.title = peer.id || "";
+          who.className = "id";
+        }
+        row.append(type, who);
+        rows.push(row);
+      }
+      if (!rows.length) rows.push(Object.assign(document.createElement("tr"), { innerHTML: '<td colspan="2">None right now</td>' }));
+    } catch (error) {
+      rows.push(Object.assign(document.createElement("tr"), { innerHTML: '<td colspan="2">Couldn\'t ask the server</td>' }));
+    }
+    document.getElementById("peerList").replaceChildren(...rows);
+  }
+  showPeers();
+  setInterval(showPeers, 10000);
 
   // The editor: changes are signed here with your key, then sent to this server as a put
   // of the whole owned branch they're in. The server checks them and passes them on.
