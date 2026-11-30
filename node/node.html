@@ -18,6 +18,8 @@
   .status dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
   .peer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 16px; }
   .peer code { color: var(--muted); }
+  .peer a { overflow-wrap: anywhere; }
+  .peer span { color: var(--muted); }
   .peer button { font: inherit; font-size: 14px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--accent-soft); color: var(--text); cursor: pointer; }
   #log { max-height: 260px; overflow: auto; white-space: pre-wrap; }
 </style>
@@ -43,7 +45,7 @@
           <dt>This node</dt><dd id="me">starting…</dd>
           <dt>First connection</dt><dd id="server"></dd>
           <dt>Its tree</dt><dd id="treeStatus">getting it…</dd>
-          <dt>Linked peers</dt><dd id="linked">0</dd>
+          <dt>WebRTC links</dt><dd id="linked">0</dd>
         </dl>
       </div>
       <h3 style="margin-top:28px">Peers</h3>
@@ -82,40 +84,48 @@ try {
   document.getElementById("me").textContent = short(node.id);
   log(`Started as node ${short(node.id)}.`);
 
+  // Every peer, browser nodes and servers alike: the servers this node uses (the first
+  // one is where it came from), the peers it's linked to, and the ones it's linking to.
   let shown = "";
   function show() {
+    const peers = node.peerList();
+    for (const id of node.heard) if (!peers.some(peer => peer.id === id)) peers.push({ id, type: "browser" });
     const linked = Object.keys(node.links);
-    const heard = [...new Set([...node.heard, ...linked])];
-    const now = JSON.stringify([heard, linked]);
+    const now = JSON.stringify(peers);
     if (now === shown) return;
     shown = now;
     document.getElementById("linked").textContent = linked.length;
     const list = document.getElementById("peers");
     list.replaceChildren();
-    if (!heard.length) list.innerHTML = "<p>No other nodes yet.</p>";
-    for (const id of heard) {
+    if (!peers.length) list.innerHTML = "<p>No other nodes yet.</p>";
+    for (const peer of peers) {
       const row = document.createElement("div");
       row.className = "peer";
-      const name = document.createElement("code");
-      name.textContent = short(id);
+      const type = document.createElement("strong");
+      type.textContent = peer.type === "server" ? "Server" : "Browser node";
+      const name = document.createElement(peer.address ? "a" : "code");
+      if (peer.address) name.href = peer.address;
+      name.textContent = peer.address || short(peer.id);
       const state = document.createElement("span");
-      state.textContent = node.links[id] ? "linked with WebRTC" : "linking…";
-      row.append(name, state);
-      if (node.links[id]) {
-        // Ask the peer, over the WebRTC link, for the top of its tree, and check it.
+      state.textContent = peer.type === "server" ? (peer.lost ? "not answering" : "connected over HTTP")
+        : node.links[peer.id] ? "linked with WebRTC" : "linking…";
+      row.append(type, name, state);
+      const link = peer.type === "server" ? node.servers.find(server => server.url.replace(/\/api$/, "") === peer.address) : node.links[peer.id];
+      if (link && !peer.lost) {
+        // Ask the peer for the top of its tree, and check it.
         const ask = document.createElement("button");
         ask.textContent = "Ask it for the tree";
         ask.onclick = async () => {
-          const answer = await node.links[id].ask({ type: "get", query: { select: "$.*", omit: ["$.*.*"] } });
-          if (answer.type !== "result") return log(`${short(id)} answered: ${answer.message}`);
+          const answer = await link.ask({ type: "get", query: { select: "$.*", omit: ["$.*.*"] } });
+          if (answer.type !== "result") return log(`${name.textContent} answered: ${answer.message}`);
           const ok = await Tree.verify(answer.tree, CoreEntity);
-          log(`${short(id)} sent the top of its tree over WebRTC: root seq ${answer.tree.seq}, signature ${ok ? "checks out" : "does NOT check out"}.`);
+          log(`${name.textContent} sent the top of its tree: root seq ${answer.tree.seq}, signature ${ok ? "checks out" : "does NOT check out"}.`);
         };
         row.append(ask);
       }
       list.append(row);
     }
-    log(`Knows ${heard.length} other node(s), linked with ${linked.length}.`);
+    log(`Knows ${peers.length} other node(s), linked with ${linked.length} over WebRTC.`);
   }
 
   await node.tick();

@@ -25,6 +25,9 @@
 // (comma-separated addresses; for now, by default, the test node on Cloudflare that
 // takes updates in for the root's owner) and to every node that polls it, and polls
 // those servers for updates every few seconds. SERVERS= (empty) turns that off.
+// ADDRESS=<web address> is this server's public address (like https://example.org), which
+// it tells the servers it polls so their pages can link to it. Without it, the server uses
+// the address people reach its page at (unless that's this computer only).
 // INTEGRATE_KEY=<key file> lets this server take updates in for the entity in that file
 // (a saved User with its privateKey), like the Cloudflare node does for the root.
 const http = require('http');
@@ -91,7 +94,7 @@ async function main() {
 
   const save = tree => fs.writeFileSync(treeFile, JSON.stringify(tree, null, 2) + '\n');
   const integrator = process.env.INTEGRATE_KEY ? new User(JSON.parse(fs.readFileSync(process.env.INTEGRATE_KEY, 'utf8'))) : null;
-  const node = new PeerNode({ tree, keys: await createKeys(), servers: servers.map(address => httpLink(new URL('/api', address).href)), isServer: true, integrator, onChange: save });
+  const node = new PeerNode({ tree, keys: await createKeys(), servers: servers.map(address => httpLink(new URL('/api', address).href)), isServer: true, address: process.env.ADDRESS || null, integrator, onChange: save });
   if (servers.length) {
     node.tick();
     setInterval(() => node.tick(), 5000);
@@ -99,6 +102,9 @@ async function main() {
 
   http.createServer(async (req, res) => {
     let url = req.url.split('?')[0];
+    // Our own address, from the first visit by a public name (see ADDRESS above).
+    const visited = req.headers.host;
+    if (!node.address && visited && !/^(localhost|127\.|\[::1\])/.test(visited)) node.address = `${(req.headers['x-forwarded-proto'] || 'http').split(',')[0]}://${visited}`;
     // Any page may talk to the API, so browser nodes can use any server.
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
