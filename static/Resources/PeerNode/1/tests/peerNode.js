@@ -83,5 +83,42 @@ export default {
 		const signal = await sign({ type: "signal", to: carol.publicKey, data: {} }, alice);
 		assert.deepEqual(await middle.handle(signal), { type: "ok" });
 		assert.deepEqual(passedOn, [signal]);
+	},
+
+	"join asks for the top level, adds the server, then the servers it knows": async ({ PeerNode, createKeys }) => {
+		// Three servers, reached through stand-in links instead of HTTP.
+		const make = async address => new PeerNode({ tree: await makeTree(), keys: await createKeys(), isServer: true, address });
+		const a = await make("https://a.example"), b = await make("https://b.example"), c = await make("https://c.example");
+		const byAddress = { "https://a.example": a, "https://b.example": b, "https://c.example": c };
+		const asked = [];
+		for (const node of [a, b, c]) {
+			node.linkTo = (address, id) => ({ url: address + "/api", id, ask: async message => {
+				asked.push(`${address} ${message.type}`);
+				return byAddress[address].handle(structuredClone(message));
+			} });
+		}
+		// c knows b, so b is in c's peer list.
+		c.servers.push(c.linkTo("https://b.example"));
+		await c.tick();
+		const joined = await a.join("https://c.example/");
+		assert.equal(joined.type, "joined");
+		assert.equal(joined.id, c.id);
+		assert.deepEqual(joined.servers, ["https://b.example"]);
+		// Only the top level: what is inside notes is left out as a { "#": hash } stub.
+		assert.ok(joined.top.notes.hello["#"]);
+		assert.deepEqual(a.servers.map(server => server.url), ["https://c.example/api", "https://b.example/api"]);
+		assert.deepEqual(asked.filter(text => text.startsWith("https://c.example")), ["https://c.example ping", "https://c.example get", "https://c.example peers"]);
+		// In step, so only the top level was asked for. Then c's tree gets newer: joining
+		// again takes in the newer branch.
+		assert.equal(joined.updated, false);
+		await Tree.update(c.tree, ["notes", "hello"], "newer", dan);
+		const again = await a.join("https://c.example");
+		assert.equal(again.updated, true);
+		assert.equal(a.tree.notes.hello, "newer");
+		// Joining again adds no servers; joining yourself or a bad address is refused.
+		assert.deepEqual(again.servers, []);
+		assert.equal(a.servers.length, 2);
+		await assert.rejects(a.join("https://a.example"), /this node/);
+		await assert.rejects(a.join("not an address"), /web address/);
 	}
 };

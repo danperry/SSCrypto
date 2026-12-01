@@ -16,6 +16,11 @@
 //              over an open link to that peer, or kept until that peer asks for its inbox
 //   inbox      a signed request for the messages waiting for you (signals and updates)
 //
+// node.join(address) connects to another server by its web address: it asks for just the
+// top level of its tree, and only if that differs from ours gets the whole tree and takes
+// in the newer branches. It adds the server to this node's servers, then asks it for its
+// peers and adds the servers among them too.
+//
 // Updates spread: when a node accepts a put, it sends it on to every peer it knows (its
 // links, its servers, and the peers that poll it), except the one it came from. A node
 // that already has it refuses it as "not newer" and doesn't send it on, so it stops.
@@ -34,11 +39,13 @@
 const Crypto = await Network.loadResource("Crypto", 1);
 const Protocol = await Network.loadResource("Protocol", 1);
 const Tree = await Network.loadResource("Tree", 1);
+const CoreEntity = await Network.loadResource("CoreEntity", 1);
 
 const maxAge = 60 * 1000;        // signed messages are good for a minute
 const peerLife = 60 * 1000;      // a peer that hasn't said hello for 60 seconds is dropped
 const pingEvery = 60 * 1000;     // how often to ping, and how long to wait for an answer
 const maxWaiting = 50;           // messages kept for one peer
+const maxServers = 50;           // servers one node keeps in touch with
 const iceServers = [{ urls: "stun:stun.l.google.com:19302" }];
 
 export function createKeys() {
@@ -173,6 +180,59 @@ export class PeerNode {
 				this.onUpdate?.();
 			});
 		}
+	}
+
+	// Connects to the server at address (like "https://example.org"): checks a node answers
+	// there and asks for the top level of its tree only. If that's the same as ours, we're
+	// in step; if not, it gets the whole tree and takes in each owned branch that's newer
+	// (each checked like a put, so older or badly signed ones are left out). Then it adds
+	// the server to ours, asks it for its peers and adds the servers it knows. Gives
+	// { type: "joined", address, id, top (that top level), signed (true if the root owner's
+	// signature checks out), updated (true if we took in newer branches), servers (the
+	// addresses of the other servers added) }.
+	async join(address) {
+		address = String(address || "").trim().replace(/\/+$/, "");
+		if (!/^https?:\/\/[^\s"<>]+$/.test(address)) throw new Error("Give a web address, like https://example.org");
+		const link = this.linkTo(address);
+		const pong = await link.ask({ type: "ping" }).catch(() => null);
+		if (pong?.type !== "pong") throw new Error(`No Tree of Life node answers at ${address}`);
+		if (pong.id === this.id) throw new Error("That's this node");
+		link.id = pong.id;
+		const topLevel = { type: "get", query: { select: "$.*", omit: ["$.*.*"] } };
+		const top = await link.ask(topLevel);
+		if (top.type !== "result") throw new Error(top.message);
+		// If its top level differs from ours (a change anywhere shows there, as a different
+		// seq or hash), get its whole tree and take in every branch that's newer than ours.
+		let updated = false;
+		if (this.tree && JSON.stringify(top.tree) !== JSON.stringify((await Protocol.handle(this.tree, topLevel)).tree)) {
+			const whole = await link.ask({ type: "get", query: {} });
+			const before = JSON.stringify(this.tree);
+			if (whole.type === "result") await Protocol.merge(this.tree, whole.tree);
+			updated = JSON.stringify(this.tree) !== before;
+			if (updated) await this.onChange?.(this.tree);
+		}
+		this.addServer(link);
+		const { list = [] } = await link.ask({ type: "peers" });
+		const servers = [];
+		for (const peer of list) {
+			if (peer.type !== "server" || !peer.address || peer.id === this.id || peer.address === this.address) continue;
+			if (this.addServer(this.linkTo(peer.address, peer.id))) servers.push(peer.address);
+		}
+		this.onUpdate?.();
+		return { type: "joined", address, id: pong.id, top: top.tree, signed: await Tree.verify(top.tree, CoreEntity), updated, servers };
+	}
+
+	// A link to the server at a web address (the tests swap this for stand-ins).
+	linkTo(address, id) {
+		return Object.assign(httpLink(address + "/api"), id ? { id } : {});
+	}
+
+	// Adds a server link, unless we already have that server (or too many). True if added.
+	addServer(link) {
+		const known = this.servers.some(server => server.url === link.url || (link.id && server.id === link.id));
+		if (known || this.servers.length >= maxServers) return false;
+		this.servers.push(link);
+		return true;
 	}
 
 	// After a put changed our tree: save, take it in if we're its integrator, and send it on.

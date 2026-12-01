@@ -14,6 +14,10 @@
 //   GET  /tree-of-life-server.js   this server as one file, to download and run anywhere
 //   POST /api                      a message for the node, as JSON; the answer is JSON.
 //                                  See PeerNode: get, put, hello, peers, signal, inbox.
+//                                  Also { type: "join", address }: connect to the server at
+//                                  that address, and to the servers it knows (PeerNode.join).
+//   GET  /peers                    the peers this server is in touch with, as JSON
+//   GET  /viewer.js                the tree viewer and editor both pages use
 //   GET  /style.css, the icons, /tree.json, /coreEntity.json, /static/javascript/network.js, /index.html
 //                                  the files the pages need to load the resources (and the app)
 //
@@ -48,6 +52,7 @@ const repo = {
   '/node.html': 'node/node.html',
   '/n': 'node/node.html', // the short address in the launch QR code (also /N)
   '/style.css': 'node/style.css',
+  '/viewer.js': 'node/viewer.js',
   '/favicon.svg': 'node/favicon.svg',
   '/favicon-32.png': 'node/favicon-32.png',
   '/apple-touch-icon.png': 'node/apple-touch-icon.png',
@@ -95,10 +100,9 @@ async function main() {
   const save = tree => fs.writeFileSync(treeFile, JSON.stringify(tree, null, 2) + '\n');
   const integrator = process.env.INTEGRATE_KEY ? new User(JSON.parse(fs.readFileSync(process.env.INTEGRATE_KEY, 'utf8'))) : null;
   const node = new PeerNode({ tree, keys: await createKeys(), servers: servers.map(address => httpLink(new URL('/api', address).href)), isServer: true, address: process.env.ADDRESS || null, integrator, onChange: save });
-  if (servers.length) {
-    node.tick();
-    setInterval(() => node.tick(), 5000);
-  }
+  // Keep in touch with our servers (the ones in SERVERS, and the ones the page joins).
+  node.tick();
+  setInterval(() => node.tick(), 5000);
 
   http.createServer(async (req, res) => {
     let url = req.url.split('?')[0];
@@ -119,7 +123,14 @@ async function main() {
         return res.end(JSON.stringify({ type: 'error', message: 'Send a JSON message' }));
       }
       res.setHeader('Content-Type', 'application/json');
-      return res.end(JSON.stringify(await node.handle(message)));
+      const answer = message?.type === 'join'
+        ? await node.join(message.address).catch(error => ({ type: 'error', message: error.message }))
+        : await node.handle(message);
+      return res.end(JSON.stringify(answer));
+    }
+    if (req.method === 'GET' && url === '/peers') {
+      res.setHeader('Content-Type', 'application/json');
+      return res.end(JSON.stringify(node.peerList()));
     }
 
     if (req.method === 'GET' && url === '/tree-of-life-server.js') {

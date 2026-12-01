@@ -48,6 +48,9 @@
           <dt>WebRTC links</dt><dd id="linked">0</dd>
         </dl>
       </div>
+      <h3 style="margin-top:28px">Its tree</h3>
+      <p>This node's own copy of the tree, a level at a time. Changes you send go to this node first, and it passes them on to its servers and the peers it's linked to. Updates from the network show up here as they arrive.</p>
+      <div id="treeView">Waiting for the tree…</div>
       <h3 style="margin-top:28px">Peers</h3>
       <div class="card" id="peers"><p>No other nodes yet.</p></div>
       <h3 style="margin-top:28px">What happened</h3>
@@ -130,6 +133,11 @@ try {
 
   await node.tick();
   setInterval(() => node.tick(), 3000);
+
+  // The tree viewer and editor (node/viewer.js, shared with the server's page), on this
+  // tab's own node: it reads this node's tree, and puts changes to it.
+  const { showTree } = await import("./viewer.js");
+  await showTree(document.getElementById("treeView"), message => node.handle(message), "this node");
 } catch (error) {
   log(`Couldn't start: ${error.message}`);
 }
