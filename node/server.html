@@ -72,6 +72,14 @@
         <p id="joinResult" role="status"></p>
       </div>
 
+      <dialog id="noPeers" class="card editor">
+        <h3>This server is on its own</h3>
+        <p>It isn't in touch with any other nodes yet. Connect it to another server to share the tree and updates with it (and with the servers it knows).</p>
+        <label>The other server's address <input id="noPeersAddress" type="url" placeholder="https://example.org"></label>
+        <p id="noPeersResult" role="status"></p>
+        <div class="actions"><button class="btn" id="noPeersConnect">Connect</button> <button class="btn quiet" id="noPeersCancel">Cancel</button></div>
+      </dialog>
+
       <div class="card editor" id="resetCard" hidden>
         <h3>Reset the tree</h3>
         <p>Put this server's whole tree back to the one it started with. Only the root's owner can, by signing a challenge with their passkey: scan its QR code with your phone.</p>
@@ -241,24 +249,38 @@ try {
   setInterval(showPeers, 10000);
 
   // Add a node: the server connects to it, gets the top level of its tree, then its peers.
-  const joinResult = document.getElementById("joinResult");
-  document.getElementById("join").onclick = async () => {
-    joinResult.classList.remove("bad");
-    joinResult.textContent = "Connecting…";
+  // Shows what happened in result, and gives true if it connected.
+  async function join(address, result) {
+    result.classList.remove("bad");
+    result.textContent = "Connecting…";
     try {
-      const answer = await server.ask({ type: "join", address: document.getElementById("joinAddress").value });
+      const answer = await server.ask({ type: "join", address });
       if (answer.type !== "joined") throw new Error(answer.message);
       const fields = Object.keys(answer.top).filter(key => !["owner", "entities", "seq", "signature"].includes(key));
-      joinResult.textContent = `Connected to ${answer.address}. The top of its tree: root seq ${answer.top.seq}, ` +
+      result.textContent = `Connected to ${answer.address}. The top of its tree: root seq ${answer.top.seq}, ` +
         `${answer.signed ? "signed by the " + CoreEntity.name + " ✓" : "signature does NOT check out"}, with ${fields.join(", ") || "nothing in it"}. ` +
         (answer.updated ? "Its tree had newer branches, and this server took them in. " : "This server already had everything in it. ") +
         (answer.servers.length ? `It knows ${answer.servers.length} more server(s), now connected too: ${answer.servers.join(", ")}.` : "It knows no other servers yet.");
       showPeers();
+      return true;
     } catch (error) {
-      joinResult.textContent = error.message;
-      joinResult.classList.add("bad");
+      result.textContent = error.message;
+      result.classList.add("bad");
+      return false;
     }
+  }
+  const joinResult = document.getElementById("joinResult");
+  document.getElementById("join").onclick = () => join(document.getElementById("joinAddress").value, joinResult);
+
+  // When the page opens and the server has no peers, a pop-up offers to connect it to one.
+  const noPeers = document.getElementById("noPeers");
+  document.getElementById("noPeersCancel").onclick = () => noPeers.close();
+  document.getElementById("noPeersConnect").onclick = async () => {
+    if (!await join(document.getElementById("noPeersAddress").value, document.getElementById("noPeersResult"))) return;
+    joinResult.textContent = document.getElementById("noPeersResult").textContent;
+    noPeers.close();
   };
+  if (!(await server.ask({ type: "peers" }).catch(() => ({}))).list?.length) noPeers.showModal();
 } catch (error) {
   document.getElementById("treeView").textContent = `Couldn't load the tree: ${error.message}`;
 }
