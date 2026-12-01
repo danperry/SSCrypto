@@ -108,8 +108,15 @@ export default {
 		assert.ok(joined.top.notes.hello["#"]);
 		assert.deepEqual(a.servers.map(server => server.url), ["https://c.example/api", "https://b.example/api"]);
 		assert.deepEqual(asked.filter(text => text.startsWith("https://c.example")), ["https://c.example ping", "https://c.example get", "https://c.example peers"]);
-		// Joining again adds nothing; joining yourself or a bad address is refused.
-		assert.deepEqual((await a.join("https://c.example")).servers, []);
+		// In step, so only the top level was asked for. Then c's tree gets newer: joining
+		// again takes in the newer branch.
+		assert.equal(joined.updated, false);
+		await Tree.update(c.tree, ["notes", "hello"], "newer", dan);
+		const again = await a.join("https://c.example");
+		assert.equal(again.updated, true);
+		assert.equal(a.tree.notes.hello, "newer");
+		// Joining again adds no servers; joining yourself or a bad address is refused.
+		assert.deepEqual(again.servers, []);
 		assert.equal(a.servers.length, 2);
 		await assert.rejects(a.join("https://a.example"), /this node/);
 		await assert.rejects(a.join("not an address"), /web address/);

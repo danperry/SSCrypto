@@ -17,8 +17,9 @@
 //   inbox      a signed request for the messages waiting for you (signals and updates)
 //
 // node.join(address) connects to another server by its web address: it asks for just the
-// top level of its tree (the rest can be fetched a level at a time later), adds it to this
-// node's servers, then asks it for its peers and adds the servers among them too.
+// top level of its tree, and only if that differs from ours gets the whole tree and takes
+// in the newer branches. It adds the server to this node's servers, then asks it for its
+// peers and adds the servers among them too.
 //
 // Updates spread: when a node accepts a put, it sends it on to every peer it knows (its
 // links, its servers, and the peers that poll it), except the one it came from. A node
@@ -182,10 +183,13 @@ export class PeerNode {
 	}
 
 	// Connects to the server at address (like "https://example.org"): checks a node answers
-	// there, asks for the top level of its tree only, adds it to our servers, then asks
-	// it for its peers and adds the servers it knows. Gives { type: "joined", address,
-	// id, top (that top level), signed (true if the root owner's signature checks out),
-	// servers (the addresses of the other servers added) }.
+	// there and asks for the top level of its tree only. If that's the same as ours, we're
+	// in step; if not, it gets the whole tree and takes in each owned branch that's newer
+	// (each checked like a put, so older or badly signed ones are left out). Then it adds
+	// the server to ours, asks it for its peers and adds the servers it knows. Gives
+	// { type: "joined", address, id, top (that top level), signed (true if the root owner's
+	// signature checks out), updated (true if we took in newer branches), servers (the
+	// addresses of the other servers added) }.
 	async join(address) {
 		address = String(address || "").trim().replace(/\/+$/, "");
 		if (!/^https?:\/\/[^\s"<>]+$/.test(address)) throw new Error("Give a web address, like https://example.org");
@@ -194,8 +198,19 @@ export class PeerNode {
 		if (pong?.type !== "pong") throw new Error(`No Tree of Life node answers at ${address}`);
 		if (pong.id === this.id) throw new Error("That's this node");
 		link.id = pong.id;
-		const top = await link.ask({ type: "get", query: { select: "$.*", omit: ["$.*.*"] } });
+		const topLevel = { type: "get", query: { select: "$.*", omit: ["$.*.*"] } };
+		const top = await link.ask(topLevel);
 		if (top.type !== "result") throw new Error(top.message);
+		// If its top level differs from ours (a change anywhere shows there, as a different
+		// seq or hash), get its whole tree and take in every branch that's newer than ours.
+		let updated = false;
+		if (this.tree && JSON.stringify(top.tree) !== JSON.stringify((await Protocol.handle(this.tree, topLevel)).tree)) {
+			const whole = await link.ask({ type: "get", query: {} });
+			const before = JSON.stringify(this.tree);
+			if (whole.type === "result") await Protocol.merge(this.tree, whole.tree);
+			updated = JSON.stringify(this.tree) !== before;
+			if (updated) await this.onChange?.(this.tree);
+		}
 		this.addServer(link);
 		const { list = [] } = await link.ask({ type: "peers" });
 		const servers = [];
@@ -204,7 +219,7 @@ export class PeerNode {
 			if (this.addServer(this.linkTo(peer.address, peer.id))) servers.push(peer.address);
 		}
 		this.onUpdate?.();
-		return { type: "joined", address, id: pong.id, top: top.tree, signed: await Tree.verify(top.tree, CoreEntity), servers };
+		return { type: "joined", address, id: pong.id, top: top.tree, signed: await Tree.verify(top.tree, CoreEntity), updated, servers };
 	}
 
 	// A link to the server at a web address (the tests swap this for stand-ins).

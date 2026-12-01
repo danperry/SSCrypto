@@ -66,7 +66,7 @@
 
       <div class="card editor">
         <h3>Add a node</h3>
-        <p>Connect this server to another one. It asks that server for just the top level of its tree (the rest is fetched a level at a time when needed), keeps in touch with it from then on, and also connects to the servers it knows.</p>
+        <p>Connect this server to another one. It asks that server for just the top level of its tree. If that matches its own, they're in step; if not, it gets the rest and takes in every branch that's newer (each one checked against its owner's signature). It keeps in touch with that server from then on, and also connects to the servers it knows.</p>
         <label>The other server's address <input id="joinAddress" type="url" placeholder="https://example.org"></label>
         <div class="actions"><button class="btn" id="join">Connect</button></div>
         <p id="joinResult" role="status"></p>
@@ -243,6 +243,7 @@ try {
       const fields = Object.keys(answer.top).filter(key => !["owner", "entities", "seq", "signature"].includes(key));
       joinResult.textContent = `Connected to ${answer.address}. The top of its tree: root seq ${answer.top.seq}, ` +
         `${answer.signed ? "signed by the " + CoreEntity.name + " ✓" : "signature does NOT check out"}, with ${fields.join(", ") || "nothing in it"}. ` +
+        (answer.updated ? "Its tree had newer branches, and this server took them in. " : "This server already had everything in it. ") +
         (answer.servers.length ? `It knows ${answer.servers.length} more server(s), now connected too: ${answer.servers.join(", ")}.` : "It knows no other servers yet.");
       showPeers();
     } catch (error) {
