@@ -1,5 +1,9 @@
 {
   "id": "defaultPlatformOwner",
   "publicKey": "mQ2LerNaC7FzcIbvFqnuUaUQe/pacyEe0GUDewImTXo=",
-  "passkey": null
+  "passkey": {
+    "id": "3Y6Vw8zayXM6bf+GVEM+Qg==",
+    "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAECM27jkgnjmvj6xFplucSPlGMUp2b6AvLboZ4oHryX98EsvnBee2WYns76A3rCQ+wAlwI05V3bRiwGkdbrX+Qbg==",
+    "rpId": "tree-of-life-node.danperry.workers.dev"
+  }
 }
