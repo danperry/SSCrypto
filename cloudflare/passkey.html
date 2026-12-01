@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Make a passkey</title>
+<meta name="theme-color" content="#1d3a2c">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<style>main { padding: 40px 0 60px; } .card { margin-top: 20px; } button.btn { border: 0; cursor: pointer; } input { font: inherit; padding: 8px; width: 100%; }</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>Make a passkey</h1>
+  <p class="lead">This makes a passkey for signing as an entity of the Tree of Life, like the root owner. Your phone or computer keeps the private key (with Face ID, Touch ID or your screen lock), and this page shows its public key, to be put in the repo (for the root owner, in <code>coreEntity.json</code>). A passkey only works on the site it was made on: this one, <b class="host"></b>.</p>
+
+  <div class="card">
+    <label>Name for the passkey <input id="name" value="Default Platform Owner"></label>
+    <div><button class="btn" id="make">Make a passkey</button></div>
+    <p id="status" role="status"></p>
+  </div>
+
+  <div class="card" id="result" hidden>
+    <h3>Your passkey's public part</h3>
+    <p>Copy all of this and send it (it's public, nothing secret in it). It goes in <code>coreEntity.json</code> as <code>"passkey"</code>.</p>
+    <pre id="json"></pre>
+    <div><button class="btn" id="copy">Copy</button> <button class="btn" id="try">Try signing with it</button></div>
+    <p id="tried" role="status"></p>
+  </div>
+</main>
+
+<script type="module">
+import Network from "./static/javascript/network.js";
+const Crypto = await Network.loadResource("Crypto", 1);
+const webAuthn = Crypto.schemes.WebAuthn;
+for (const host of document.querySelectorAll(".host")) host.textContent = location.hostname;
+const status = document.getElementById("status");
+let passkey;
+
+document.getElementById("make").onclick = async () => {
+  status.textContent = "Follow your browser's prompt…";
+  try {
+    const keys = await webAuthn.generate(document.getElementById("name").value || "Tree of Life");
+    passkey = { id: keys.privateKey.id, publicKey: keys.publicKey, rpId: location.hostname };
+    document.getElementById("json").textContent = JSON.stringify({ passkey }, null, 2);
+    document.getElementById("result").hidden = false;
+    status.textContent = "Done. It's saved on your device (and synced, if your passwords sync).";
+  } catch (error) {
+    status.textContent = "That didn't work: " + error.message;
+  }
+};
+
+document.getElementById("copy").onclick = () => navigator.clipboard.writeText(document.getElementById("json").textContent);
+
+document.getElementById("try").onclick = async () => {
+  const tried = document.getElementById("tried");
+  try {
+    const signature = await webAuthn.sign({ id: passkey.id }, "Trying my passkey");
+    tried.textContent = await webAuthn.verify(passkey.publicKey, "Trying my passkey", signature) ? "It signed, and the signature checks out." : "It signed, but the signature didn't check out.";
+  } catch (error) {
+    tried.textContent = "That didn't work: " + error.message;
+  }
+};
+</script>
+</body>
+</html>

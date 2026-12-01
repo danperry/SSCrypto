@@ -71,6 +71,12 @@
         <div class="actions"><button class="btn" id="join">Connect</button></div>
         <p id="joinResult" role="status"></p>
       </div>
+
+      <div class="card editor" id="resetCard" hidden>
+        <h3>Reset the tree</h3>
+        <p>Put this server's whole tree back to the one it started with. Only the root's owner can, by signing a challenge with their passkey: scan its QR code with your phone.</p>
+        <div class="actions"><a class="btn" href="reset.html">Reset the whole tree</a></div>
+      </div>
     </div>
   </section>
 
@@ -162,6 +168,8 @@ CMD ["node", "tree-of-life-server.js"]</pre>
 import Network from "./static/javascript/network.js";
 
 const api = new URL("api", location.href).href;
+// Servers that can reset their tree with the root owner's passkey have a reset page.
+fetch("reset.html").then(response => { document.getElementById("resetCard").hidden = !response.ok; }).catch(() => {});
 for (const here of document.querySelectorAll(".here")) here.textContent = location.origin;
 
 
