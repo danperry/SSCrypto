@@ -21,6 +21,7 @@ const repo = {
   '/node.html': 'node/node.html',
   '/n': 'node/node.html',
   '/style.css': 'node/style.css',
+  '/viewer.js': 'node/viewer.js',
   '/favicon.svg': 'node/favicon.svg',
   '/favicon-32.png': 'node/favicon-32.png',
   '/apple-touch-icon.png': 'node/apple-touch-icon.png',

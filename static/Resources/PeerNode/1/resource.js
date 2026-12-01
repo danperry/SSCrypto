@@ -16,6 +16,10 @@
 //              over an open link to that peer, or kept until that peer asks for its inbox
 //   inbox      a signed request for the messages waiting for you (signals and updates)
 //
+// node.join(address) connects to another server by its web address: it asks for just the
+// top level of its tree (the rest can be fetched a level at a time later), adds it to this
+// node's servers, then asks it for its peers and adds the servers among them too.
+//
 // Updates spread: when a node accepts a put, it sends it on to every peer it knows (its
 // links, its servers, and the peers that poll it), except the one it came from. A node
 // that already has it refuses it as "not newer" and doesn't send it on, so it stops.
@@ -34,11 +38,13 @@
 const Crypto = await Network.loadResource("Crypto", 1);
 const Protocol = await Network.loadResource("Protocol", 1);
 const Tree = await Network.loadResource("Tree", 1);
+const CoreEntity = await Network.loadResource("CoreEntity", 1);
 
 const maxAge = 60 * 1000;        // signed messages are good for a minute
 const peerLife = 60 * 1000;      // a peer that hasn't said hello for 60 seconds is dropped
 const pingEvery = 60 * 1000;     // how often to ping, and how long to wait for an answer
 const maxWaiting = 50;           // messages kept for one peer
+const maxServers = 50;           // servers one node keeps in touch with
 const iceServers = [{ urls: "stun:stun.l.google.com:19302" }];
 
 export function createKeys() {
@@ -173,6 +179,45 @@ export class PeerNode {
 				this.onUpdate?.();
 			});
 		}
+	}
+
+	// Connects to the server at address (like "https://example.org"): checks a node answers
+	// there, asks for the top level of its tree only, adds it to our servers, then asks
+	// it for its peers and adds the servers it knows. Gives { type: "joined", address,
+	// id, top (that top level), signed (true if the root owner's signature checks out),
+	// servers (the addresses of the other servers added) }.
+	async join(address) {
+		address = String(address || "").trim().replace(/\/+$/, "");
+		if (!/^https?:\/\/[^\s"<>]+$/.test(address)) throw new Error("Give a web address, like https://example.org");
+		const link = this.linkTo(address);
+		const pong = await link.ask({ type: "ping" }).catch(() => null);
+		if (pong?.type !== "pong") throw new Error(`No Tree of Life node answers at ${address}`);
+		if (pong.id === this.id) throw new Error("That's this node");
+		link.id = pong.id;
+		const top = await link.ask({ type: "get", query: { select: "$.*", omit: ["$.*.*"] } });
+		if (top.type !== "result") throw new Error(top.message);
+		this.addServer(link);
+		const { list = [] } = await link.ask({ type: "peers" });
+		const servers = [];
+		for (const peer of list) {
+			if (peer.type !== "server" || !peer.address || peer.id === this.id || peer.address === this.address) continue;
+			if (this.addServer(this.linkTo(peer.address, peer.id))) servers.push(peer.address);
+		}
+		this.onUpdate?.();
+		return { type: "joined", address, id: pong.id, top: top.tree, signed: await Tree.verify(top.tree, CoreEntity), servers };
+	}
+
+	// A link to the server at a web address (the tests swap this for stand-ins).
+	linkTo(address, id) {
+		return Object.assign(httpLink(address + "/api"), id ? { id } : {});
+	}
+
+	// Adds a server link, unless we already have that server (or too many). True if added.
+	addServer(link) {
+		const known = this.servers.some(server => server.url === link.url || (link.id && server.id === link.id));
+		if (known || this.servers.length >= maxServers) return false;
+		this.servers.push(link);
+		return true;
 	}
 
 	// After a put changed our tree: save, take it in if we're its integrator, and send it on.
