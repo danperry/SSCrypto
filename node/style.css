@@ -120,3 +120,8 @@ footer .tree-row svg { width: 8px; height: 20px; fill: #3f6a52; }
   .hero { padding-top: 96px; } .hero p { font-size: 18px; }
   section { padding: 44px 0; } section h2 { font-size: 28px; }
 }
+
+/* The pop-up that offers to connect a server with no peers */
+dialog.card { width: min(520px, calc(100% - 32px)); margin: auto; }
+dialog.card[open] { display: flex; }
+dialog::backdrop { background: rgba(18, 26, 22, 0.55); }
