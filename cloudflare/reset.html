@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reset the tree</title>
+<meta name="theme-color" content="#1d3a2c">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<style>main { padding: 40px 0 60px; } .card { margin-top: 20px; } button.btn { border: 0; cursor: pointer; } #qr { max-width: 320px; background: #fff; border-radius: 12px; padding: 8px; } #qr svg { display: block; width: 100%; height: auto; }</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>Reset the tree</h1>
+  <p class="lead">This puts this node's whole tree back to the one it was deployed with, and forgets every change it took in since. Only the root's owner can do it, by signing a one-time challenge with their passkey. Other nodes keep their own copies.</p>
+
+  <div class="card" id="start">
+    <p>Press the button to get a challenge. Scan its QR code with the phone that has the root owner's passkey, or use a passkey on this device.</p>
+    <div><button class="btn" id="begin">Reset the whole tree</button></div>
+  </div>
+
+  <div class="card" id="challenge" hidden>
+    <h3>Sign the challenge</h3>
+    <p>Scan this with your phone's camera, open the link, and sign with your passkey. This page updates by itself when it's done. The challenge works once, for 5 minutes.</p>
+    <div id="qr" role="img" aria-label="QR code with the reset challenge"></div>
+    <div><button class="btn" id="here">Use a passkey on this device</button></div>
+  </div>
+
+  <div class="card" id="phone" hidden>
+    <h3>Reset the tree at <span class="host"></span>?</h3>
+    <p>Signing with the root owner's passkey resets this node's tree right away.</p>
+    <div><button class="btn" id="sign">Sign with my passkey and reset</button></div>
+  </div>
+
+  <p id="status" role="status" class="lead"></p>
+</main>
+
+<script type="module">
+import Network from "./static/javascript/network.js";
+const Crypto = await Network.loadResource("Crypto", 1);
+const CoreEntity = await Network.loadResource("CoreEntity", 1);
+const QRCode = await Network.loadResource("QRCode", 1);
+const status = document.getElementById("status");
+const ask = async message => (await fetch("api", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(message) })).json();
+// The text the passkey signs. The server makes the same text to check it.
+const resetText = nonce => `Reset the Tree of Life at ${location.host}: ${nonce}`;
+for (const host of document.querySelectorAll(".host")) host.textContent = location.host;
+
+// Signs the challenge with the root owner's passkey and sends it to the server.
+async function signAndReset(nonce) {
+  status.textContent = "Follow your browser's prompt…";
+  try {
+    const signature = await Crypto.schemes.WebAuthn.sign({ id: CoreEntity.passkey?.id }, resetText(nonce));
+    const answer = await ask({ type: "reset", nonce, signature });
+    status.textContent = answer.type === "ok" ? "Done: the tree is reset." : "Not reset: " + answer.message;
+  } catch (error) {
+    status.textContent = "Not reset: " + error.message;
+  }
+}
+
+const nonce = location.hash.slice(1);
+if (nonce) {
+  // Opened from the QR code, on the phone.
+  document.getElementById("start").hidden = true;
+  document.getElementById("phone").hidden = false;
+  document.getElementById("sign").onclick = () => signAndReset(nonce);
+} else {
+  document.getElementById("begin").onclick = async () => {
+    const answer = await ask({ type: "reset-challenge" });
+    if (answer.type !== "challenge") return status.textContent = answer.message;
+    const link = location.origin + location.pathname + "#" + answer.nonce;
+    document.getElementById("qr").innerHTML = QRCode.svg(link, { color: "#1d3a2c", level: "Q" });
+    document.getElementById("start").hidden = true;
+    document.getElementById("challenge").hidden = false;
+    document.getElementById("here").onclick = () => signAndReset(answer.nonce);
+    status.textContent = "Waiting for the signature…";
+    // Ask every 2 seconds whether the phone has signed it.
+    const timer = setInterval(async () => {
+      const { done, waiting } = await ask({ type: "reset-status", nonce: answer.nonce }).catch(() => ({}));
+      if (done) status.textContent = "Done: the tree is reset.";
+      else if (waiting === false) status.textContent = "The challenge expired. Reload the page to start again.";
+      if (done || waiting === false) clearInterval(timer);
+    }, 2000);
+  };
+}
+</script>
+</body>
+</html>

@@ -71,6 +71,7 @@ export class TreeNode extends DurableObject {
       } catch (error) {
         return send(JSON.stringify({ type: 'error', message: 'Send a JSON message' }), 400);
       }
+      if (String(message?.type).startsWith('reset')) return send(JSON.stringify(await reset(this, message, new URL(request.url).host)));
       return send(JSON.stringify(await this.node.handle(message)));
     }
 
@@ -87,6 +88,42 @@ export class TreeNode extends DurableObject {
     if (url.endsWith('.png')) return send(Uint8Array.from(atob(files[url]), letter => letter.charCodeAt(0)), 200, type);
     return send(url === '/tree.json' ? JSON.stringify(this.node.tree) : files[url], 200, type);
   }
+}
+
+// Resetting the whole tree back to the one this node was deployed with (the repo's
+// tree.json). Only the root's owner may, by signing a one-time challenge with the passkey
+// in coreEntity.json. reset.html shows the challenge as a QR code for a phone to sign.
+//   { type: "reset-challenge" }            -> { type: "challenge", nonce, text, passkey }
+//   { type: "reset", nonce, signature }    -> { type: "ok" } once the tree is reset
+//   { type: "reset-status", nonce }        -> { type: "status", done }
+// The text signed is resetText(host, nonce). A challenge lasts 5 minutes and works once.
+const challenges = new Map(); // nonce -> { time, done }
+const resetText = (host, nonce) => `Reset the Tree of Life at ${host}: ${nonce}`;
+
+async function reset(treeNode, message, host) {
+  const CoreEntity = await Network.loadResource('CoreEntity', 1);
+  const Crypto = await Network.loadResource('Crypto', 1);
+  for (const [nonce, { time }] of challenges) if (Date.now() - time > 5 * 60 * 1000) challenges.delete(nonce);
+  const passkey = CoreEntity.passkey;
+  if (!passkey) return { type: 'error', message: 'The root owner has no passkey yet (coreEntity.json)' };
+
+  if (message.type === 'reset-challenge') {
+    if (challenges.size >= 20) return { type: 'error', message: 'Too many challenges waiting; try again in a few minutes' };
+    const nonce = Crypto.toBase64(crypto.getRandomValues(new Uint8Array(16))).replace(/[^A-Za-z0-9]/g, '');
+    challenges.set(nonce, { time: Date.now(), done: false });
+    return { type: 'challenge', nonce, text: resetText(host, nonce), passkey };
+  }
+  const challenge = challenges.get(message.nonce);
+  if (message.type === 'reset-status') return { type: 'status', done: challenge?.done === true, waiting: !!challenge };
+  if (message.type !== 'reset') return { type: 'error', message: `Unknown message type "${message.type}"` };
+  if (!challenge || challenge.done) return { type: 'error', message: 'That challenge has expired or was already used. Start again.' };
+  if (!await Crypto.schemes.WebAuthn.verify(passkey.publicKey, resetText(host, message.nonce), String(message.signature))) {
+    return { type: 'error', message: "That isn't the root owner's passkey" };
+  }
+  challenge.done = true;
+  await treeNode.ctx.storage.delete('tree');
+  treeNode.node.tree = JSON.parse(files['/tree.json']);
+  return { type: 'ok' };
 }
 
 // The root's owner, from the ROOT_KEY secret, if it's there and is really the CoreEntity's key.

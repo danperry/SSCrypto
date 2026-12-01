@@ -27,6 +27,24 @@ server don't mention it; community nodes run `tree-of-life-server.js`.
 - When it starts, it combines the `tree.json` it was built with and its saved tree
   branch by branch, keeping the newer of each, so a redeploy doesn't lose updates.
 
+## The owner's passkey, and resetting the tree
+
+This node has two pages of its own (the Node server doesn't serve them):
+
+- `/passkey.html` makes a passkey (WebAuthn) and shows its public part. A passkey only
+  works on the site it was made on, so it's made here, on the node's own address. Its
+  `{ id, publicKey, rpId }` goes in `coreEntity.json` as `"passkey"` (CoreEntity exports it).
+- `/reset.html` puts the node's whole tree back to the one it was deployed with (the
+  repo's `tree.json`) and deletes its saved copy. "Reset the whole tree" gets a one-time
+  challenge from the node and shows it as a QR code. Scanning it opens the same page on
+  a phone, which signs the challenge with the passkey (Face ID / Touch ID) and sends it
+  back; the node checks it against the passkey in `coreEntity.json` and resets. The
+  computer's page notices by itself. A passkey on the computer works too ("Use a passkey
+  on this device"). A challenge works once, for 5 minutes. The server page shows a
+  "Reset the tree" card only on servers that have `reset.html`, so only here.
+
+The signature check is `Crypto.schemes.WebAuthn.verify` (P-256 passkeys).
+
 ## Deploy
 
 It deploys itself whenever a merge to master changes something it's built from (the resources, `tree.json`, the pages, `cloudflare/`, ...). To deploy by hand from GitHub: Actions, "Deploy the Workers node", Run workflow. It uses the repo's
