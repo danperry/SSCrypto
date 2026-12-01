@@ -6,7 +6,7 @@
       "added": {
         "canonical(value)": "JSON text with object keys sorted, so the same data always gives the same text.",
         "hash(text)": "SHA-256 of text, as base64. Async.",
-        "schemes": "Signing schemes by name. Each has generate() -> { publicKey, privateKey }, sign(privateKey, text) -> signature, verify(publicKey, text, signature) -> true/false. All async. v1 has Ed25519.",
+        "schemes": "Signing schemes by name. Each has generate() -> { publicKey, privateKey }, sign(privateKey, text) -> signature, verify(publicKey, text, signature) -> true/false. All async. v1 has Ed25519 and WebAuthn (passkeys: P-256 public key as base64 SPKI, privateKey { id }, signature authenticatorData.clientDataJSON.signature over SHA-256 of the text; generate and sign need a browser).",
         "toBase64(bytes)": "Bytes to base64 text.",
         "fromBase64(text)": "Base64 text to a Uint8Array."
       }

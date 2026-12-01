@@ -15,7 +15,7 @@ const root = path.join(__dirname, '..');
 const out = path.join(__dirname, 'build');
 const read = file => fs.readFileSync(path.join(root, file), file.endsWith('.png') ? 'base64' : 'utf8');
 
-// The same files node/server.js serves, by URL path (images as base64 text).
+// The same files node/server.js serves, by URL path (images as base64 text), and two of its own.
 const repo = {
   '/': 'node/server.html',
   '/node.html': 'node/node.html',
@@ -28,7 +28,10 @@ const repo = {
   '/index.html': 'index.html',
   '/tree.json': 'tree.json',
   '/coreEntity.json': 'coreEntity.json',
-  '/static/javascript/network.js': 'static/javascript/network.js'
+  '/static/javascript/network.js': 'static/javascript/network.js',
+  // Only on this node: make the owner's passkey, and reset the tree with it.
+  '/passkey.html': 'cloudflare/passkey.html',
+  '/reset.html': 'cloudflare/reset.html'
 };
 const files = {};
 for (const [url, file] of Object.entries(repo)) files[url] = read(file);

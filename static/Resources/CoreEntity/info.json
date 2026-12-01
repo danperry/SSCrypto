@@ -8,7 +8,8 @@
         "type": "'User'.",
         "name": "'Default Platform Owner'.",
         "scheme": "'Ed25519'.",
-        "publicKey": "Base64 public key, read from coreEntity.json next to index.html."
+        "publicKey": "Base64 public key, read from coreEntity.json next to index.html.",
+        "passkey": "The owner's passkey { id, publicKey, rpId } (WebAuthn scheme in Crypto), read from coreEntity.json, or null."
       }
     }
   }
