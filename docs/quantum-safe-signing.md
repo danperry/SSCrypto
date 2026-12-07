@@ -18,7 +18,7 @@ Every signature in the Tree of Life moves from Ed25519 to **SLH-DSA-SHA2-128s** 
 | Each resource version | Root owner | `node/sign.js` |
 | Each delegated branch | Its owner | `Tree.update`, `Tree.sign` |
 | `integrated` stamps | Owner of the branch above | `Tree.integrate` |
-| Network messages (`hello`, `signal`, `inbox`) | Each node's own key, good for 1 minute | `PeerNode.sign` |
+| Network messages (`hello`, `signal`, `inbox`) | Each node's own key, good for 1 minute | `PeerNode.sign` (to be dropped, see below) |
 | Passkey challenges (resetting the Workers node) | Root owner's passkey (P-256) | `Crypto.schemes.WebAuthn` (unchanged, see below) |
 
 Verification happens in `Tree.verifyBranch`, `Crypto.schemes.*.verify`, in the loader (`static/javascript/network.js` has its own small Ed25519 check, since it runs before any resource is loaded), and in `cloudflare/build.js`.
@@ -74,14 +74,14 @@ Things to settle:
 - **Clocks.** `expires` needs readers' clocks to be roughly right. Browsers are usually within seconds.
 - **Size.** The snapshot lists every owned branch. At first that's small. As the tree grows, the snapshot can hold a hash over the list (a Merkle tree), and readers fetch just the part they need.
 
-## Open question: one-minute network messages
+## Network messages are not signed
 
-`hello`, `signal` and `inbox` messages are signed by each node and are only good for one minute. Signing them with 128s would add about 10 KB to each message and seconds of CPU on a low-end laptop for every poll, which would make browser nodes slow.
+Decided by Dan (2026-12-07): `hello`, `signal` and `inbox` messages drop their signatures, and nothing is encrypted. The tree is public, and the signatures in the tree are what prove who wrote what, so a reader never has to trust the node that handed them the data.
 
-These signatures protect nothing long-lived: to forge one, an attacker needs a working quantum computer during that minute. Options:
+What this gives up, so it isn't a surprise later:
 
-1. **SLH-DSA for everything stored in the tree; network messages keep a fast scheme** (Ed25519 now, ML-DSA once browsers have it in WebCrypto). Recommended: the tree, which has to stay trustworthy for years, uses one standard, and the live network stays quick.
-2. SLH-DSA for network messages too, and poll less often.
+- A node's id is no longer proven. Anyone can send a `hello` under any id, or ask a server for another node's waiting signals (`inbox`) and so pick up connection offers meant for it. At worst that breaks or redirects a WebRTC link. It can't change the tree, since every branch is still checked against its owner's signature.
+- Node ids no longer have to be public keys, and nodes no longer need key pairs of their own.
 
 ## Steps
 
@@ -90,9 +90,10 @@ These signatures protect nothing long-lived: to forge one, an attacker needs a w
 3. **Loader and Workers.** Ship the verify file next to `network.js`, switch its check to SLH-DSA, update `cloudflare/build.js`, and check a `put` fits the Workers CPU limit.
 4. **Give `resources.platform` its own owner.** Update `sign.js`, the loader, `CLAUDE.md`.
 5. **Key rotation (one change, before release).** Make the new root key, the Platform Resources key and the timestamp key. Switch `CoreEntity.scheme` to SLH-DSA and update `coreEntity.json`. Re-sign every branch with new keys (the starter users and groups get new keys too), reset every resource to version 1, remove Ed25519 from the tree code, and bump the Node minimum to 24.8. Keep the private keys out of git, as already planned.
-6. **Freshness snapshots.** Add the timestamp entity, the snapshot message and signer on the Node server, and the reader checks in `Protocol`/`PeerNode` and the viewer.
+6. **Drop message signatures.** Remove `PeerNode.sign`/`verify` and the per-node key pairs; node ids become random ids. Update the `PeerNode` tests.
+7. **Freshness snapshots.** Add the timestamp entity, the snapshot message and signer on the Node server, and the reader checks in `Protocol`/`PeerNode` and the viewer.
 
-Steps 1 to 4 and 6 can be built and tested with test keys before the rotation; step 5 is the switch.
+Steps 1 to 4, 6 and 7 can be built and tested with test keys before the rotation; step 5 is the switch.
 
 ## Sources
 
