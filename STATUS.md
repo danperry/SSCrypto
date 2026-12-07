@@ -37,7 +37,7 @@ Where the work stands, and what's next. The rules for working in this repo are i
    - Are all reads public, or do some branches need signed requests and read permissions?
    - How peers catch up: "changes since seq X", or comparing `{"#": hash}` stubs.
    - Signals are signed but not encrypted, so a server can read the connection details passing through it.
-3. **Before going public:** make a new root key and keep it out of git (or make the root owner's passkey the root key: sign.js and network.js would check WebAuthn signatures, and signing would need a passkey tap) (the current one is public in this repo, see [keys/README.md](keys/README.md)); reset every resource to version 1; keep private keys out of plain localStorage (non-extractable keys in IndexedDB, or encrypted with a passphrase); add size, query-cost and rate limits; add a protocol version to messages (`{ v: 1, type, ... }`); retire `PUT /tree.json`.
+3. **Before going public:** switch every signature to quantum-safe SLH-DSA at the key rotation, see the plan in [docs/quantum-safe-signing.md](docs/quantum-safe-signing.md); make a new root key and keep it out of git (or make the root owner's passkey the root key: sign.js and network.js would check WebAuthn signatures, and signing would need a passkey tap) (the current one is public in this repo, see [keys/README.md](keys/README.md)); reset every resource to version 1; keep private keys out of plain localStorage (non-extractable keys in IndexedDB, or encrypted with a passphrase); add size, query-cost and rate limits; add a protocol version to messages (`{ v: 1, type, ... }`); retire `PUT /tree.json`.
 
 ## Later
 
