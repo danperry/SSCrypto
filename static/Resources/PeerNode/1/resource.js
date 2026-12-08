@@ -5,7 +5,10 @@
 //   get, put   read or update the tree (see Protocol)
 //   hello      a signed "I'm here" ({ server: true, address } from a server, with the
 //              web address it says it can be reached at); the answer lists the other
-//              peers this node knows that can take WebRTC links
+//              peers this node knows that can take WebRTC links, and the launch of its
+//              tree (see Protocol). A node that hears of a newer launch from one of its
+//              servers gets that server's whole tree and starts again from it, so a
+//              relaunch spreads to every node that polls a server, then to their pollers.
 //   peers      the peers this node knows, and in "list" each one's type ("browser" or
 //              "server") and a server's address. Browser nodes and servers are equal
 //              peers; only WebRTC links are browser to browser (servers have no WebRTC).
@@ -120,7 +123,7 @@ export class PeerNode {
 				// Only plain web addresses, so a page can safely link to them.
 				const address = /^https?:\/\/[^\s"<>]+$/.test(message.address) ? message.address : undefined;
 				this.peers[message.from] = { time: Date.now(), server: message.server === true, address };
-				return { type: "peers", peers: this.knownPeers().filter(id => id !== message.from) };
+				return { type: "peers", peers: this.knownPeers().filter(id => id !== message.from), ...(this.tree?.launch && { launch: this.tree.launch }) };
 			}
 			if (type === "inbox") {
 				const signals = this.waiting[message.from] || [];
@@ -238,7 +241,7 @@ export class PeerNode {
 	// After a put changed our tree: save, take it in if we're its integrator, and send it on.
 	async accepted(path, from) {
 		await this.onChange?.(this.tree);
-		const branch = () => ({ type: "put", path, branch: Tree.get(this.tree, path) });
+		const branch = () => ({ type: "put", path, branch: Tree.get(this.tree, path), launch: Protocol.launchOf(this.tree) });
 		this.broadcast(branch(), from);
 		const parent = path.length ? Tree.parentOwner(this.tree, path) : null;
 		const mine = this.integrator && parent && parent.id === this.integrator.id && parent.publicKey === this.integrator.publicKey;
@@ -289,7 +292,9 @@ export class PeerNode {
 			if (server.lost) continue;
 			try {
 				const hello = { type: "hello", server: this.isServer, ...(this.address && { address: this.address }) };
-				heard.push(...((await server.ask(await sign(hello, this.keys))).peers || []));
+				const answer = await server.ask(await sign(hello, this.keys));
+				heard.push(...(answer.peers || []));
+				if (this.tree && Protocol.launchOf(answer) > Protocol.launchOf(this.tree)) await this.relaunch(server);
 				const inbox = await server.ask(await sign({ type: "inbox" }, this.keys));
 				for (const message of inbox.signals || []) await this.handle(message, server);
 			} catch (error) {}
@@ -303,6 +308,14 @@ export class PeerNode {
 			if (id < this.id && !this.connections[id] && typeof RTCPeerConnection !== "undefined") this.connect(id);
 		}
 		this.onUpdate?.();
+	}
+
+	// A server has a newer launch of the tree: take its whole tree, if the root's owner signed it.
+	async relaunch(server) {
+		const whole = await server.ask({ type: "get", query: {} });
+		if (whole.type !== "result") return;
+		await Protocol.put(this.tree, [], whole.tree);
+		await this.onChange?.(this.tree);
 	}
 
 	// --- Browser only from here on: WebRTC links between peers. ---

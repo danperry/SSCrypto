@@ -1,8 +1,9 @@
 // TreeStore: keeps the Tree of Life between page loads.
 //
 // The tree is kept in localStorage and in tree.json next to index.html. load() reads
-// both and keeps the one whose root seq is higher (localStorage when they're equal),
-// so a tree.json changed outside the browser wins. For now, saving also sends it to
+// both and keeps the one from the newer launch (see Protocol), then the one whose root
+// seq is higher (localStorage when they're equal), so a tree.json changed outside the
+// browser wins. For now, saving also sends it to
 // the local server (node/app.js), which writes tree.json to disk; anywhere else that
 // part quietly fails.
 const key = "SSCrypto.tree";
@@ -21,7 +22,9 @@ export async function load() {
 		if (response.ok) disk = await response.json();
 	} catch (error) {}
 
-	if (disk && (!local || (disk.seq || 0) > (local.seq || 0))) return { tree: disk, from: "disk" };
+	const launch = tree => String(tree?.launch || "");
+	const diskNewer = launch(disk) !== launch(local) ? launch(disk) > launch(local) : (disk?.seq || 0) > (local?.seq || 0);
+	if (disk && (!local || diskNewer)) return { tree: disk, from: "disk" };
 	if (local) return { tree: local, from: "localStorage" };
 	return { tree: null, from: null };
 }

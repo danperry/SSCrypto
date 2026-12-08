@@ -4,6 +4,10 @@
 // Workers don't keep anything in memory between requests, so the node lives in one
 // Durable Object, which every request goes to. It keeps the peers and their waiting
 // messages in memory, like the Node server, and saves the tree in its own storage.
+// Each deploy starts from scratch: the saved tree only counts until the next deploy.
+// With ROOT_KEY, it also signs the deploy's time into the root as its "launch" (see
+// Protocol), and every node that polls it, and every node polling those, starts again
+// from this tree too.
 //
 // For now it's the test integrator for the root: with the ROOT_KEY secret (the saved
 // defaultPlatformOwner User, keys/defaultPlatformOwner.json), it signs the "integrated"
@@ -13,7 +17,7 @@
 // To build and deploy it, see cloudflare/README.md.
 import { DurableObject } from 'cloudflare:workers';
 import resources from './build/resources.js';
-import { files, serverCode } from './build/files.js';
+import { files, serverCode, launch } from './build/files.js';
 
 // Resources load each other with Network.loadResource. Here they come from the bundle;
 // build.js checked their signatures before writing them.
@@ -39,18 +43,28 @@ const types = { html: 'text/html; charset=utf-8', css: 'text/css', png: 'image/p
 export class TreeNode extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    // Start with the built-in tree, or the saved one if it checks out and is at least as new.
+    // Start from scratch with the built-in tree on each deploy (each build has its own
+    // launch time). Between deploys, keep the saved tree, so a restart loses nothing.
     ctx.blockConcurrencyWhile(async () => {
       const { PeerNode, createKeys } = await Network.loadResource('PeerNode', 1);
       const Tree = await Network.loadResource('Tree', 1);
-      const Protocol = await Network.loadResource('Protocol', 1);
       const CoreEntity = await Network.loadResource('CoreEntity', 1);
       const { User } = await Network.loadResource('Entity', 1);
-      // The built-in tree, with whatever is newer in the saved copy brought in.
-      const tree = JSON.parse(files['/tree.json']);
-      const saved = await ctx.storage.get('tree');
-      if (saved && await Tree.verify(saved, CoreEntity)) await Protocol.merge(tree, saved);
       const integrator = await rootOwner(env.ROOT_KEY, CoreEntity, User);
+      // The built-in tree, launched at time (signed in by the root's owner, if we have its key).
+      this.fresh = async (time = launch) => {
+        const tree = JSON.parse(files['/tree.json']);
+        if (integrator) {
+          tree.launch = time;
+          await Tree.sign(tree, integrator);
+        }
+        return tree;
+      };
+      let tree = await ctx.storage.get('tree');
+      if (await ctx.storage.get('launch') !== launch || !tree || !await Tree.verify(tree, CoreEntity)) {
+        tree = await this.fresh();
+        await ctx.storage.put({ launch, tree });
+      }
       this.node = new PeerNode({ tree, keys: await createKeys(), isServer: true, integrator, onChange: tree => ctx.storage.put('tree', tree) });
     });
   }
@@ -121,8 +135,8 @@ async function reset(treeNode, message, host) {
     return { type: 'error', message: "That isn't the root owner's passkey" };
   }
   challenge.done = true;
-  await treeNode.ctx.storage.delete('tree');
-  treeNode.node.tree = JSON.parse(files['/tree.json']);
+  treeNode.node.tree = await treeNode.fresh(new Date().toISOString()); // a new launch, so it spreads
+  await treeNode.ctx.storage.put('tree', treeNode.node.tree);
   return { type: 'ok' };
 }
 

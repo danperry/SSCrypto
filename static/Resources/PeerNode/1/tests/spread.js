@@ -130,5 +130,32 @@ export default {
 		node.ping();
 		await new Promise(resolve => setTimeout(resolve, 50));
 		assert.equal(node.peerList()[0].lost, false);
+	},
+
+	"a newer launch spreads to every node that polls, and older updates stay out": async ({ PeerNode, createKeys }) => {
+		const old = await makeTree();
+		old.launch = "2026-01-01";
+		await Tree.sign(old, dan);
+		const counts = {};
+		const node = async (name, options = {}) => Object.assign(new PeerNode({ tree: structuredClone(old), keys: await createKeys(), ...options }), { name });
+		const anchor = await node("anchor", { isServer: true });
+		const server = await node("server", { isServer: true, servers: [serverLink(anchor, counts, "server>anchor")] });
+		const browser = await node("browser", { servers: [serverLink(server, counts, "browser>server")] });
+
+		// The anchor is relaunched with a fresh tree.
+		const fresh = await makeTree();
+		fresh.launch = "2026-02-01";
+		await Tree.sign(fresh, dan);
+		anchor.tree = structuredClone(fresh);
+		await server.tick();
+		await browser.tick();
+		for (const each of [server, browser]) {
+			assert.equal(each.tree.launch, "2026-02-01", each.name);
+			assert.equal(await Tree.verify(each.tree, dan.record()), true, each.name);
+		}
+		// An update made on the old launch is refused.
+		await Tree.update(old, ["games", "scores"], { alice: 99 }, alice);
+		const reply = await browser.handle({ type: "put", path: ["games"], branch: old.games, launch: old.launch });
+		assert.match(reply.message, /another launch/);
 	}
 };
