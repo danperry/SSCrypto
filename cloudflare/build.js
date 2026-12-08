@@ -4,7 +4,8 @@
 // resources from tree.json the way network.js does. Instead this checks each resource's
 // signature against the CoreEntity, then writes its exact code to a file the Worker
 // bundles. It also writes the files the server pages need, the same ones node/server.js
-// serves, and node/server.js itself for the /tree-of-life-server.js download.
+// serves, and node/server.js itself for the /tree-of-life-server.js download. Each build
+// gets a launch id (the time it was built): the Worker starts from scratch when it changes.
 //
 // Run: node cloudflare/build.js (the deploy steps in cloudflare/README.md run it for you)
 const fs = require('fs');
@@ -55,5 +56,5 @@ for (const [id, resource] of Object.entries(JSON.parse(files['/tree.json']).reso
   }
 }
 fs.writeFileSync(path.join(out, 'resources.js'), `export default {\n${list}};\n`);
-fs.writeFileSync(path.join(out, 'files.js'), `export const files = ${JSON.stringify(files)};\nexport const serverCode = ${JSON.stringify(read('node/server.js'))};\n`);
+fs.writeFileSync(path.join(out, 'files.js'), `export const files = ${JSON.stringify(files)};\nexport const serverCode = ${JSON.stringify(read('node/server.js'))};\nexport const launch = ${JSON.stringify(new Date().toISOString())};\n`);
 console.log(`Wrote ${out}`);

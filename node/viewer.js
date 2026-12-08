@@ -210,7 +210,7 @@ export async function showTree(element, ask, where) {
 			// Send the owned branch the field is in: the nearest one above it.
 			let owned = [];
 			for (let i = 1; i < path.length; i++) if (Tree.get(tree, path.slice(0, i))?.owner) owned = path.slice(0, i);
-			const answer = await ask({ type: "put", path: owned, branch: Tree.get(tree, owned) });
+			const answer = await ask({ type: "put", path: owned, branch: Tree.get(tree, owned), launch: tree.launch });
 			if (answer.type !== "ok") throw new Error(answer.message);
 			editResult.textContent = `Sent. ${where[0].toUpperCase() + where.slice(1)} took it and is passing it on${owned.length ? ` (branch ${owned.join(".")})` : ""}.`;
 			check();

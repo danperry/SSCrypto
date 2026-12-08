@@ -23,7 +23,8 @@
 //
 // A put that the node accepts is saved to tree-of-life-data.json in the folder you run
 // it from (or TREE_FILE). Next time, the newer parts of that copy and of the built-in
-// tree are combined, branch by branch, so nothing newer is lost.
+// tree are combined, branch by branch, so nothing newer is lost. If one of them is from a
+// newer launch of the tree (see Protocol), that one is used and the other dropped.
 //
 // Updates spread: the server sends every update it accepts to the servers in SERVERS
 // (comma-separated addresses; for now, by default, the test node on Cloudflare that
@@ -34,6 +35,10 @@
 // the address people reach its page at (unless that's this computer only).
 // INTEGRATE_KEY=<key file> lets this server take updates in for the entity in that file
 // (a saved User with its privateKey), like the Cloudflare node does for the root.
+// The server's version: the one version number kept for now. The tree's branches stay
+// at seq 1 and every resource at version 1 until version control starts.
+const VERSION = 1;
+
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -148,7 +153,7 @@ async function main() {
     res.setHeader('Content-Type', types[path.extname(url)] || types['.html']);
     if (url.endsWith('.png')) return res.end(Buffer.from(files[url], 'base64'));
     res.end(url === '/tree.json' ? JSON.stringify(node.tree) : files[url]);
-  }).listen(port, host, () => console.log(`Tree of Life server (root seq ${tree.seq}) at http://${host}:${port}/` + (servers.length ? `, sharing updates with ${servers.join(', ')}` : '')));
+  }).listen(port, host, () => console.log(`Tree of Life server version ${VERSION} (root seq ${tree.seq}) at http://${host}:${port}/` + (servers.length ? `, sharing updates with ${servers.join(', ')}` : '')));
 }
 
 // The request body as text, up to 1 MB.

@@ -24,8 +24,10 @@ server don't mention it; community nodes run `tree-of-life-server.js`.
   key, and the stamped branch goes back out to every node that polls it. Community
   servers send it their updates (their `SERVERS` setting points here by default) and
   poll it for the stamped ones. Without the secret it just passes updates on.
-- When it starts, it combines the `tree.json` it was built with and its saved tree
-  branch by branch, keeping the newer of each, so a redeploy doesn't lose updates.
+- **Each deploy starts from scratch.** `build.js` gives every build a launch id (the
+  time it was built). When the node starts with a new launch id, it throws away its
+  saved tree and starts again from the `tree.json` it was built with (where every
+  branch is at seq 1 for now). Restarts between deploys keep the saved tree.
 
 ## The owner's passkey, and resetting the tree
 
@@ -58,8 +60,9 @@ From your computer (Node 22):
     npx wrangler@4 deploy --config cloudflare/wrangler.toml
     npx wrangler@4 secret put ROOT_KEY --config cloudflare/wrangler.toml < keys/defaultPlatformOwner.json
 
-It answers at `https://tree-of-life-node.<your subdomain>.workers.dev`. Deploy again
-after `tree.json` or the resources change, so new nodes start from the new tree.
+It answers at `https://tree-of-life-node.<your subdomain>.workers.dev`. Each deploy
+starts the node again from the `tree.json` it was built with; updates since the last
+deploy are dropped.
 
 Try it locally with `npx wrangler@4 dev --config cloudflare/wrangler.toml` after the
 build step (put `ROOT_KEY=<the key file's JSON on one line>` in `cloudflare/.dev.vars` to

@@ -33,5 +33,12 @@ export default {
 	"load uses localStorage when tree.json is missing": async TreeStore => {
 		const result = await loadWith(TreeStore, { seq: 1 }, null);
 		assert.deepEqual(result, { tree: { seq: 1 }, from: "localStorage" });
+	},
+
+	"load keeps the copy from the newer launch, whatever the seqs": async TreeStore => {
+		const fromDisk = await loadWith(TreeStore, { seq: 9, launch: "2026-01-01" }, { seq: 1, launch: "2026-02-01" });
+		assert.equal(fromDisk.from, "disk");
+		const fromLocal = await loadWith(TreeStore, { seq: 1, launch: "2026-02-01" }, { seq: 9, launch: "2026-01-01" });
+		assert.equal(fromLocal.from, "localStorage");
 	}
 };

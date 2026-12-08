@@ -1,12 +1,13 @@
 {
   "current": 1,
-  "description": "Messages peers send about the Tree of Life: { type: 'get', query } -> { type: 'result', tree }; { type: 'put', path, branch } -> { type: 'ok' }; failures -> { type: 'error', message }.",
+  "description": "Messages peers send about the Tree of Life: { type: 'get', query } -> { type: 'result', tree }; { type: 'put', path, branch, launch } -> { type: 'ok' }; failures -> { type: 'error', message }.",
   "versions": {
     "1": {
       "added": {
         "handle(tree, message)": "Answers a message. Async.",
-        "put(tree, path, branch)": "Replaces the owned branch at path with a newer signed copy: same owner, valid signatures, and a bigger seq or the same seq with a newer integrated stamp. Refuses versions older than our stamp. Keeps our copies of delegated branches that are newer. Async.",
-        "merge(tree, other)": "Brings every owned branch of other (another copy of the tree) that's newer than ours into tree, each checked like a put. Async."
+        "put(tree, path, branch)": "Replaces the owned branch at path with a newer signed copy: same owner, valid signatures, and a bigger seq or the same seq with a newer integrated stamp. Refuses versions older than our stamp. Keeps our copies of delegated branches that are newer. Async. A root from a newer launch replaces everything; one from an older launch is refused.",
+        "merge(tree, other)": "Brings every owned branch of other (another copy of the tree) that's newer than ours into tree, each checked like a put. Async. If other is from a different launch, it replaces tree only if its launch is newer.",
+        "launchOf(tree)": "The launch a tree (or a put message) is from: its \"launch\" time, or \"\" for none."
       }
     }
   }

@@ -2,8 +2,11 @@
 //
 // For each static/Resources/<id>/ it reads info.json and each version's resource.js,
 // signs "<id>/<version>\n" plus the code, and writes them all into the root's
-// resources.platform object in tree.json. If that changed, the root's seq goes up by
-// one and the root is signed again.
+// resources.platform object in tree.json. If that changed, the root is signed again.
+// For now every branch stays at seq 1 (the root's seq is set back to 1 here). Each
+// signing also gives the root a new "launch" time, so nodes that hold an older launch
+// start again from scratch with this tree (see Protocol). The Cloudflare node stamps a
+// new launch on each deploy too.
 //
 // Run: node node/sign.js [private key file]
 // The key file (default keys/defaultPlatformOwner.json) holds a saved User with a
@@ -63,9 +66,10 @@ async function main() {
   const owner = new User({ ...saved, id: core.id });
 
   const rootSigned = await owner.verify(await Tree.contentHash(tree), tree.signature);
-  if (!changed && rootSigned) return console.log('tree.json is already up to date.');
+  if (!changed && rootSigned && tree.seq === 1) return console.log('tree.json is already up to date.');
 
-  tree.seq = (tree.seq || 0) + 1;
+  tree.seq = 1;
+  tree.launch = new Date().toISOString();
   await Tree.sign(tree, owner);
   fs.writeFileSync(treeFile, JSON.stringify(tree, null, 2) + '\n');
   console.log(`Signed ${Object.keys(platformResources).length} resources into tree.json (root seq ${tree.seq}).`);
