@@ -3,6 +3,12 @@ name = "tree-of-life-node"
 main = "worker.js"
 compatibility_date = "2025-11-01"
 
+# The node answers at treeoflife.ridgevalley.io (a Workers Custom Domain: Cloudflare
+# makes its DNS record). It also keeps its workers.dev address, where the root owner's
+# passkey was made (a passkey only works on the site it was made on).
+routes = [{ pattern = "treeoflife.ridgevalley.io", custom_domain = true }]
+workers_dev = true
+
 # One Durable Object holds the node; its storage keeps the tree.
 [[durable_objects.bindings]]
 name = "NODE"
