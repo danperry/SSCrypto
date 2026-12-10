@@ -51,7 +51,8 @@ The signature check is `Crypto.schemes.WebAuthn.verify` (P-256 passkeys).
 
 It deploys itself whenever a merge to master changes something it's built from (the resources, `tree.json`, the pages, `cloudflare/`, ...). To deploy by hand from GitHub: Actions, "Deploy the Workers node", Run workflow. It uses the repo's
 `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets; the token needs the
-"Workers Scripts: Edit" permission as well as Pages.
+"Workers Scripts: Edit" permission, and "Workers Routes: Edit" on the ridgevalley.io zone
+for the custom domain in `wrangler.toml` (remove those two lines there to deploy without it).
 
 From your computer (Node 22):
 
@@ -60,7 +61,7 @@ From your computer (Node 22):
     npx wrangler@4 deploy --config cloudflare/wrangler.toml
     npx wrangler@4 secret put ROOT_KEY --config cloudflare/wrangler.toml < keys/defaultPlatformOwner.json
 
-It answers at `https://tree-of-life-node.<your subdomain>.workers.dev`. Each deploy
+It answers at `https://treeoflife.ridgevalley.io` and `https://tree-of-life-node.<your subdomain>.workers.dev`. Each deploy
 starts the node again from the `tree.json` it was built with; updates since the last
 deploy are dropped.
 

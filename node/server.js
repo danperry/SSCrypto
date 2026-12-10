@@ -46,7 +46,7 @@ const path = require('path');
 const host = process.env.HOST || '127.0.0.1';
 const port = process.env.PORT || 8080;
 const treeFile = process.env.TREE_FILE || path.join(process.cwd(), 'tree-of-life-data.json');
-const servers = (process.env.SERVERS ?? 'https://tree-of-life-node.danperry.workers.dev').split(',').filter(Boolean);
+const servers = (process.env.SERVERS ?? 'https://treeoflife.ridgevalley.io').split(',').filter(Boolean);
 const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.js': 'text/javascript', '.json': 'application/json' };
 
 // The files the server serves, by URL path. In the single file they're built in
