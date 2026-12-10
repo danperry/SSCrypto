@@ -124,5 +124,5 @@ footer .tree-row svg { width: 8px; height: 20px; fill: #3f6a52; }
 
 /* The pop-up that offers to connect a server with no peers */
 dialog.card { width: min(520px, calc(100% - 32px)); margin: auto; }
-dialog.card[open] { display: flex; }
+dialog.card:not([open]) { display: none; }
 dialog::backdrop { background: rgba(18, 26, 22, 0.55); }
