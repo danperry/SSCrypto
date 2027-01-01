@@ -72,7 +72,8 @@ export class TreeNode extends DurableObject {
   async fetch(request) {
     let url = new URL(request.url).pathname;
     // Any page may talk to the API, so browser nodes can use any server.
-    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type' };
+    // X-Robots-Tag keeps this node out of search engines.
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'X-Robots-Tag': 'noindex' };
     const send = (body, status = 200, type = types.json) => new Response(body, { status, headers: { ...headers, 'Content-Type': type } });
 
     if (url === '/api' && request.method === 'OPTIONS') return new Response(null, { headers });
